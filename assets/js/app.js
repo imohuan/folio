@@ -9,9 +9,13 @@ import { FolderMenu } from './components/folder-menu.js';
 import { SettingsPanel } from './components/settings-panel.js';
 import { FolioSelect } from './components/folio-select.js';
 import { FolioSlider } from './components/folio-slider.js';
+import { FolioDialog } from './components/folio-dialog.js';
 import { folderMixin } from './mixins/folders.js';
 import { previewMixin } from './mixins/preview.js';
 import { tabsMixin } from './mixins/tabs.js';
+import { editsMixin } from './mixins/edits.js';
+import { dialogsMixin } from './mixins/dialogs.js';
+import { fileMenuMixin } from './mixins/filemenu.js';
 import { pluginsMixin } from './mixins/plugins.js';
 import { uiMixin } from './mixins/ui.js';
 import { settingsMixin } from './mixins/settings.js';
@@ -33,8 +37,8 @@ window.FolioSettings = FolioSettingsApi;
 registerBuiltins();
 
 const app = Vue.createApp({
-  components: { FileNode, FolderMenu, SettingsPanel },
-  mixins: [folderMixin, previewMixin, tabsMixin, pluginsMixin, uiMixin, settingsMixin],
+  components: { FileNode, FolderMenu, SettingsPanel, FolioDialog },
+  mixins: [folderMixin, previewMixin, tabsMixin, editsMixin, dialogsMixin, fileMenuMixin, pluginsMixin, uiMixin, settingsMixin],
   provide() { return { folioApp: this }; },
   data() {
     return {
@@ -88,6 +92,7 @@ const app = Vue.createApp({
       recentMenuOpen: false,
       tabs: [],
       tabMenu: null,
+      nodeMenu: null,
       indexEntries: [],
       handleMap: new Map(),
       indexState: { running: false, scanned: 0, dirs: 0, skipped: 0, error: '' },
@@ -225,6 +230,7 @@ const app = Vue.createApp({
   mounted() {
     this.applyTheme(this.theme);
     applySettings(this.settings);
+    this.applyThemePreference((this.settings.general || {}).theme || 'system');
     if (window.innerWidth <= 860) this.sidebarOpen = false;
     Folio._notify = (message, type) => this.notify(message, type);
     Folio._open = (path) => this.openPath(path);
@@ -241,7 +247,9 @@ const app = Vue.createApp({
     window.addEventListener('keydown', this.onGlobalKeydown);
     document.addEventListener('click', this.closeMenus);
     document.addEventListener('pointerdown', this.onDocClickCloseTabMenu);
+    document.addEventListener('pointerdown', this.onDocClickCloseNodeMenu);
     window.addEventListener('resize', this.onWindowResize);
+    window.addEventListener('beforeunload', this.guardUnload);
     document.addEventListener('dragover', this.onDocDragOver);
     document.addEventListener('dragleave', this.onDocDragLeave);
     document.addEventListener('drop', this.onDocDrop);
@@ -252,7 +260,9 @@ const app = Vue.createApp({
     window.removeEventListener('keydown', this.onGlobalKeydown);
     document.removeEventListener('click', this.closeMenus);
     document.removeEventListener('pointerdown', this.onDocClickCloseTabMenu);
+    document.removeEventListener('pointerdown', this.onDocClickCloseNodeMenu);
     window.removeEventListener('resize', this.onWindowResize);
+    window.removeEventListener('beforeunload', this.guardUnload);
     document.removeEventListener('dragover', this.onDocDragOver);
     document.removeEventListener('dragleave', this.onDocDragLeave);
     document.removeEventListener('drop', this.onDocDrop);

@@ -181,6 +181,12 @@ Folio.viewers.register({
 | `ctx.setOutline(items)` | 填充右侧目录，`items` 为 `{ id, text, level }` |
 | `ctx.scrollTo(id)` | 滚动到指定 `id` 的元素 |
 | `ctx.onCleanup(fn)` | 注册清理逻辑，和 `mount` 的返回值等价 |
+| `ctx.editable` | 当前文件是否可以编辑写回（示例文件夹与一次性选择为 `false`） |
+| `ctx.initialText` | 有未保存改动时返回编辑器里的内容，否则为 `null` |
+| `ctx.onEdit(value, original)` | 把编辑内容交给 Folio 记录，标签上的未保存圆点由它驱动 |
+| `ctx.isDirty()` | 当前文件是否有未保存改动 |
+| `ctx.save()` | 请求保存当前文件；没有读写权限时会弹提示，不会静默失败 |
+| `ctx.setSetting(group, key, value)` | 修改一项配置并立即生效，适合插件自己的开关按钮 |
 
 `ctx.action` 的 `run` 可以是 `async`，抛出的错误会被 Folio 捕获并弹提示。
 

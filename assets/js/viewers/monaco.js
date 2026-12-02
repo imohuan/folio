@@ -56,3 +56,26 @@ export function loadMonaco() {
 export function monacoTheme() {
   return document.documentElement.getAttribute('data-theme') === 'dark' ? 'vs-dark' : 'vs';
 }
+
+/* Shared editor factory. The code viewer and the inline editor both use it, so
+   options, theme and disposal behave the same everywhere. */
+export async function createEditor(host, options) {
+  const monaco = await loadMonaco();
+  const opts = options || {};
+  const editor = monaco.editor.create(host, Object.assign({
+    language: opts.language || 'plaintext',
+    theme: monacoTheme(),
+    automaticLayout: true,
+    mouseWheelZoom: true,
+    renderLineHighlight: 'none',
+    scrollBeyondLastLine: false,
+    padding: { top: 14, bottom: 14 },
+    lineNumbersMinChars: 3,
+    scrollbar: { verticalScrollbarSize: 10, horizontalScrollbarSize: 10, useShadows: false }
+  }, opts.options || {}));
+  const observer = new MutationObserver(() => monaco.editor.setTheme(monacoTheme()));
+  observer.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+  editor.__folioObserver = observer;
+  editor.__folioTheme = monacoTheme();
+  return editor;
+}

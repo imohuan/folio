@@ -45,8 +45,11 @@ export const uiMixin = {
       if (meta) meta.setAttribute('content', value === 'dark' ? '#141412' : '#f6f4ef');
     },
     toggleTheme() {
-      this.theme = this.theme === 'dark' ? 'light' : 'dark';
+      const next = this.theme === 'dark' ? 'light' : 'dark';
+      this.theme = next;
       localStorage.setItem('folio.theme', this.theme);
+      /* Picking a theme by hand turns the explicit setting into that value. */
+      if (this.settings && this.settings.general && this.settings.general.theme !== next) this.updateSetting('general', 'theme', next);
     },
     toggleMenu() { this.menuOpen = !this.menuOpen; this.viewerMenuOpen = false; },
     toggleViewerMenu() { this.viewerMenuOpen = !this.viewerMenuOpen; this.menuOpen = false; },
@@ -112,6 +115,12 @@ export const uiMixin = {
       const typing = /INPUT|TEXTAREA|SELECT/.test(tag) || (event.target && event.target.isContentEditable);
       const meta = this.isMac ? event.metaKey : event.ctrlKey;
       const key = String(event.key || '').toLowerCase();
+      /* Ctrl/⌘+S saves the active editor buffer, wherever focus is. */
+      if (meta && key === 's') {
+        event.preventDefault();
+        if (this.activePath && this.isDirty(this.activePath)) this.saveActive();
+        return;
+      }
       if (meta && key === 'k') { event.preventDefault(); this.openPalette(); return; }
       if (meta && key === 'b') { event.preventDefault(); this.sidebarOpen = !this.sidebarOpen; return; }
       if (meta && key === 'o') { event.preventDefault(); this.pickFolder(); return; }
@@ -119,6 +128,7 @@ export const uiMixin = {
         this.menuOpen = false; this.viewerMenuOpen = false; this.paletteOpen = false;
         this.pluginsOpen = false; this.shortcutsOpen = false; this.dragActive = false;
         this.tabMenu = null;
+        this.nodeMenu = null;
         return;
       }
       if (meta && (key === 'w' || key === 'W')) {

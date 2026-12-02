@@ -1,5 +1,5 @@
 import { extOf, escapeHtml, shell, copyText, LANG_MAP, CODE_EXT, SPECIAL_CODE, PLAIN_EXT, SPECIAL_TEXT, isBinaryName, isProbablyText } from '../core.js';
-import { loadMonaco, monacoTheme } from './monaco.js';
+import { createEditor, loadMonaco } from './monaco.js';
 import { viewerSettings, FONT_CHOICES } from '../settings.js';
 
 let liveEditor = null;
@@ -75,21 +75,20 @@ export async function mountCode(el, ctx, options) {
     const monaco = await loadMonaco();
     if (/INPUT|TEXTAREA/.test(document.activeElement && document.activeElement.tagName || '')) document.activeElement.blur();
     panel.classList.add('code-panel--monaco');
-    const editor = monaco.editor.create(panel, Object.assign({
-      value: source,
+    const initial = ctx.initialText == null ? source : ctx.initialText;
+    const editor = await createEditor(panel, {
       language: monacoLanguage(monaco, language, ext),
-      theme: monacoTheme(),
-      readOnly: true,
-      domReadOnly: true,
-      automaticLayout: true,
-      mouseWheelZoom: true,
-      renderLineHighlight: 'none',
-      scrollBeyondLastLine: false,
-      padding: { top: 14, bottom: 14 },
-      lineNumbersMinChars: 3,
-      scrollbar: { verticalScrollbarSize: 10, horizontalScrollbarSize: 10, useShadows: false }
-    }, editorOptions()));
+      options: Object.assign(editorOptions(), {
+        value: initial,
+        readOnly: !ctx.editable,
+        domReadOnly: !ctx.editable
+      })
+    });
     liveEditor = editor;
+    editor.onDidChangeModelContent(() => { ctx.onEdit(editor.getValue(), source); });
+    /* The app bar has a viewer-tools slot; adoptViewerTools() moves this row
+       there so the switches never cover the code or the minimap. */
+    if (ctx.editable) box.appendChild(editorToolbar(ctx));
     editor.addAction({
       id: 'folio-copy-all',
       label: '复制全文',
@@ -101,9 +100,13 @@ export async function mountCode(el, ctx, options) {
         ctx.notify('已复制到剪贴板', 'ok');
       }
     });
-    const observer = new MutationObserver(() => monaco.editor.setTheme(monacoTheme()));
-    observer.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
-    return () => { observer.disconnect(); if (liveEditor === editor) liveEditor = null; editor.dispose(); box.remove(); };
+    if (ctx.editable) editor.addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyCode.KeyS, () => { ctx.save(); });
+    return () => {
+      if (editor.__folioObserver) editor.__folioObserver.disconnect();
+      if (liveEditor === editor) liveEditor = null;
+      editor.dispose();
+      box.remove();
+    };
   } catch (err) {
     console.warn('Monaco 不可用，退回高亮文本', err);
     panel.querySelectorAll('.monaco-editor').forEach(node => node.remove());
@@ -122,6 +125,54 @@ export async function mountCode(el, ctx, options) {
   panel.appendChild(scroll);
   el.appendChild(box);
   return () => box.remove();
+}
+
+/* Floating switches at the top-right of the editor: wrap, bold, save. */
+function editorToolbar(ctx) {
+  const bar = shell('editor-tools');
+  bar.setAttribute('data-viewer-tools', 'editor');
+  const cfg = () => viewerSettings('editor');
+  const syncers = [];
+  const toggle = (key, icon, label) => {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'editor-tools__btn';
+    button.title = label;
+    button.innerHTML = '<span class="material-symbols-outlined">' + icon + '</span>';
+    const sync = () => button.classList.toggle('is-on', key === 'fontWeight' ? cfg().fontWeight === 'bold' : !!cfg()[key]);
+    button.addEventListener('click', () => {
+      const current = key === 'fontWeight' ? cfg().fontWeight === 'bold' : !!cfg()[key];
+      ctx.setSetting('editor', key, key === 'fontWeight' ? (current ? 'normal' : 'bold') : !current);
+      sync();
+    });
+    sync();
+    syncers.push(sync);
+    return button;
+  };
+  const save = document.createElement('button');
+  save.type = 'button';
+  save.className = 'editor-tools__btn editor-tools__btn--save';
+  save.title = '保存（Ctrl/⌘ + S）';
+  save.innerHTML = '<span class="material-symbols-outlined">save</span><span class="editor-tools__text">保存</span>';
+  save.addEventListener('click', () => ctx.save());
+  const syncSave = () => save.classList.toggle('is-dirty', !!ctx.isDirty());
+  syncSave();
+  bar.append(
+    toggle('wordWrap', 'wrap_text', '自动换行'),
+    toggle('fontWeight', 'format_bold', '字体加粗'),
+    toggle('minimap', 'map', '显示缩略图'),
+    toggle('lineNumbers', 'format_list_numbered', '显示行号'),
+    save
+  );
+  /* Settings panel changes and typing both refresh the switches. */
+  const refresh = () => { syncers.forEach(fn => fn()); syncSave(); };
+  window.addEventListener('folio:settings', refresh);
+  window.addEventListener('folio:edits', refresh);
+  ctx.onCleanup(() => {
+    window.removeEventListener('folio:settings', refresh);
+    window.removeEventListener('folio:edits', refresh);
+  });
+  return bar;
 }
 
 function monacoLanguage(monaco, language, ext) {
@@ -156,6 +207,9 @@ export function codeViewer() {
     fullscreen: true,
     mount: mountCode,
     settings: {
+      /* Explicit id: the code viewer's group is shared with text previews and
+         is read as "editor" by applySettings / the settings panel. */
+      id: 'editor',
       title: '代码 / 文本（Monaco）', icon: 'code', order: 10,
       defaults: {
         fontFamily: FONT_CHOICES[0].value,

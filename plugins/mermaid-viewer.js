@@ -63,12 +63,29 @@
     plugin: true,
     rerenderOnTheme: true,
     fullscreen: true,
+    settings: {
+      title: 'Mermaid 流程图',
+      icon: 'account_tree',
+      order: 70,
+      defaults: { fitOnOpen: true, themeMode: 'auto', maxScale: 20 },
+      fields: [
+        { key: 'fitOnOpen', label: '打开时自动适应窗口', type: 'switch' },
+        { key: 'themeMode', label: '图表配色', type: 'select', pickLabel: '图表配色', pickIcon: 'palette',
+          options: [
+            { label: '跟随界面', value: 'auto', icon: 'brightness_auto' },
+            { label: '浅色', value: 'light', icon: 'light_mode' },
+            { label: '深色', value: 'dark', icon: 'dark_mode' }
+          ] },
+        { key: 'maxScale', label: '最大放大倍数', type: 'range', min: 4, max: 40, step: 1, unit: 'x' }
+      ]
+    },
     async mount(el, ctx) {
+      const cfg = (window.FolioSettings && FolioSettings.viewerSettings('mermaid')) || {};
       ensureStyles();
       const source = await ctx.text({ maxBytes: 1024 * 1024 });
       const shell = document.createElement('div');
       shell.className = 'mermaid-wrap';
-      const zoom = window.FolioZoomStage ? window.FolioZoomStage.createZoomStage({ max: 20 }) : null;
+      const zoom = window.FolioZoomStage ? window.FolioZoomStage.createZoomStage({ max: cfg.maxScale || 20 }) : null;
       const stage = zoom ? zoom.stage : document.createElement('div');
       stage.classList.add('mermaid-stage');
       if (zoom) {
@@ -96,7 +113,7 @@
 
       try {
         const mermaid = await ensureMermaid();
-        const dark = ctx.theme === 'dark';
+        const dark = cfg.themeMode === 'dark' || (cfg.themeMode !== 'light' && ctx.theme === 'dark');
         mermaid.initialize({
           startOnLoad: false,
           securityLevel: 'strict',
@@ -120,7 +137,7 @@
           }
         }
         stage.dispatchEvent(new CustomEvent('mermaid-rendered'));
-        if (zoom) requestAnimationFrame(zoom.fit);
+        if (zoom && cfg.fitOnOpen !== false) requestAnimationFrame(zoom.fit);
       if (zoom && window.FolioInfoChip) {
         window.FolioInfoChip.attachInfoChip(zoom.stage, [
           { icon: 'account_tree', label: 'Mermaid · ' + Folio.utils.formatSize(ctx.file.size) },

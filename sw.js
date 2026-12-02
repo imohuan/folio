@@ -1,6 +1,6 @@
 /* Folio service worker — network first so edits show immediately; cache is offline fallback. */
 
-const VERSION = 'folio-v1.18.0';
+const VERSION = 'folio-v1.24.0';
 const SHELL = [
   './',
   './index.html',
@@ -8,6 +8,7 @@ const SHELL = [
   './assets/styles.css',
   './assets/pages.css',
   './assets/settings.css',
+  './assets/dialog.css',
   './assets/favicon.svg',
   './assets/js/app.js',
   './assets/js/core.js',
@@ -20,7 +21,11 @@ const SHELL = [
   './assets/js/mixins/plugins.js',
   './assets/js/mixins/ui.js',
   './assets/js/mixins/settings.js',
+  './assets/js/mixins/edits.js',
+  './assets/js/mixins/dialogs.js',
+  './assets/js/mixins/filemenu.js',
   './assets/js/components/settings-panel.js',
+  './assets/js/components/folio-dialog.js',
   './assets/js/components/folio-select.js',
   './assets/js/components/folio-slider.js',
   './assets/js/settings.js',

@@ -1,0 +1,109 @@
+import { normalizePath, escapeHtml } from '../core.js';
+
+/* Sidebar tree context menu: copy paths, rename, delete, open, download. */
+export const fileMenuMixin = {
+  methods: {
+    openNodeMenu(event, node) {
+      if (!node) return;
+      this.menuOpen = false;
+      this.viewerMenuOpen = false;
+      this.tabMenu = null;
+      this.nodeMenu = { x: Math.min(event.clientX, innerWidth - 220), y: Math.min(event.clientY, innerHeight - 300), node };
+    },
+    closeNodeMenu() { this.nodeMenu = null; },
+    onDocClickCloseNodeMenu(event) {
+      if (!this.nodeMenu) return;
+      if (event.target.closest && (event.target.closest('.nodmenu') || event.target.closest('.tree-row'))) return;
+      this.nodeMenu = null;
+    },
+    async nodeMenuAction(action) {
+      const node = this.nodeMenu && this.nodeMenu.node;
+      this.nodeMenu = null;
+      if (!node) return;
+      if (action === 'open') { if (node.kind === 'directory') this.toggleFolder(node.path); else this.openFile(node); return; }
+      if (action === 'copy-rel') return this.copyTextValue(node.path);
+      if (action === 'download') return this.downloadPath(node.path);
+      if (action === 'rename') return this.renameNode(node);
+      if (action === 'delete') return this.deleteNode(node);
+      if (action === 'reveal') return this.revealNode(node);
+    },
+    async revealNode(node) {
+      if (!node) return;
+      if (node.kind === 'file') { this.openFile(node); return; }
+      this.expanded = Object.assign({}, this.expanded, { [node.path]: true });
+      const found = this.findTreeNode(node.path);
+      if (found && !found.loaded) await this.ensureDirLoaded(found);
+    },
+    async renameNode(node) {
+      if (!node.handle || !node.handle.move || typeof node.handle.move !== 'function') {
+        this.notify(this.root && this.root.demo ? '示例文件夹是只读的' : '这个文件夹不支持重命名（需要重新选择目录）', 'info');
+        return;
+      }
+      const next = await this.promptDialog({
+        title: '重命名', message: node.kind === 'directory' ? '目录名' : '文件名',
+        inputLabel: '新名称', value: node.name, icon: 'drive_file_rename_outline'
+      });
+      if (!next || next === node.name) return;
+      if (/[\\/:*?"<>|]/.test(next) || next.startsWith('.')) {
+        if (!(await this.confirmDialog({ title: '名称不合法', message: '名称里不能包含 \\ / : * ? " < > |，也不能以点开头。', icon: 'error', confirmText: '知道了' }))) return;
+        return;
+      }
+      try {
+        const parent = await this.parentHandleOf(node.path);
+        if (!parent) throw new Error('找不到上级目录');
+        await node.handle.move(parent, next);
+        const dir = node.path.includes('/') ? node.path.slice(0, node.path.lastIndexOf('/')) : '';
+        const nextPath = dir ? dir + '/' + next : next;
+        if (this.isDirty(node.path)) this.renameEditPath(node.path, nextPath);
+        this.tabs = this.tabs.map(tab => tab.path === node.path ? Object.assign({}, tab, { path: nextPath, name: next }) : tab);
+        await this.reloadFolder();
+        if (this.filesMap.get(nextPath)) this.openPath(nextPath);
+        this.notify('已重命名为 ' + next, 'ok');
+      } catch (err) {
+        console.warn(err);
+        this.notify('重命名失败：' + (err.message || err), 'error');
+      }
+    },
+    async deleteNode(node) {
+      if (!node.handle) { this.notify('这个文件夹不支持删除操作', 'info'); return; }
+      const ok = await this.confirmDialog({
+        title: '删除“' + node.name + '”？',
+        message: node.kind === 'directory' ? '目录及其内容会被删除，无法撤销。' : '文件会被删除到废纸篓或直接移除，无法撤销。',
+        icon: 'delete', danger: true, confirmText: '删除'
+      });
+      if (!ok) return;
+      try {
+        const parent = await this.parentHandleOf(node.path);
+        if (!parent) throw new Error('找不到上级目录');
+        await parent.removeEntry(node.name, { recursive: node.kind === 'directory' });
+        this.forgetEdit(node.path);
+        this.tabs = this.tabs.filter(tab => tab.path !== node.path);
+        if (this.activePath === node.path) this.showOverview();
+        await this.reloadFolder();
+        this.notify('已删除 ' + node.name, 'ok');
+      } catch (err) {
+        console.warn(err);
+        this.notify('删除失败：' + (err.message || err), 'error');
+      }
+    },
+    /* Walk from the root handle to the folder that contains `path`. */
+    async parentHandleOf(path) {
+      const parts = normalizePath(path).split('/');
+      parts.pop();
+      let handle = this.dirHandle;
+      if (!handle || !handle.values) return null;
+      if (handle.queryPermission) {
+        let permission = await handle.queryPermission({ mode: 'readwrite' });
+        if (permission !== 'granted' && handle.requestPermission) permission = await handle.requestPermission({ mode: 'readwrite' });
+        if (permission !== 'granted') { this.notify('需要读写权限才能修改文件', 'error'); return null; }
+      }
+      for (const part of parts) {
+        handle = await handle.getDirectoryHandle(part);
+      }
+      return handle;
+    },
+    nodeMenuHtml(node) {
+      return escapeHtml(node.name);
+    }
+  }
+};

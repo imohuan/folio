@@ -41,6 +41,7 @@
   <link rel="stylesheet" href="assets/styles.css">
   <link rel="stylesheet" href="assets/pages.css">
   <link rel="stylesheet" href="assets/settings.css">
+  <link rel="stylesheet" href="assets/dialog.css">
 </head>
 
 <body>
@@ -187,10 +188,11 @@
           <kbd v-else>/</kbd>
         </div>
 
-        <div class="sidebar__scroll" role="tree" aria-label="文件目录">
+        <div class="sidebar__scroll" ref="treeScroll" role="tree" aria-label="文件目录">
           <file-node v-for="node in visibleTree" :key="node.path" :node="node" :depth="0"
             :active-path="activePath" :expanded="expanded" :query="filter.trim()" :force-open="!!filter.trim()"
-            :pending="dirLoading" @open="openFile" @toggle="toggleFolder"></file-node>
+            :pending="dirLoading" :dirty="dirtyMap" @open="openFile" @toggle="toggleFolder"
+            @menu="openNodeMenu($event.event, $event.node)"></file-node>
           <div v-if="!visibleTree.length" class="sidebar__empty">
             <span class="material-symbols-outlined">search_off</span>
             <span>没有找到“{{ filter }}”</span>
@@ -211,6 +213,9 @@
             </button>
             <button class="icon-btn" type="button" @click="reloadFolder" title="重新读取文件夹" aria-label="重新读取文件夹">
               <span class="material-symbols-outlined">refresh</span>
+            </button>
+            <button class="icon-btn" type="button" @click="revealActiveFile" title="定位当前文件" aria-label="定位当前文件">
+              <span class="material-symbols-outlined">my_location</span>
             </button>
             <button class="icon-btn" type="button" @click="showOverview" title="文件夹概览" aria-label="文件夹概览">
               <span class="material-symbols-outlined">dashboard</span>
@@ -278,6 +283,7 @@
                 @contextmenu.prevent.stop="openTabMenu($event, tab)">
                 <span class="material-symbols-outlined tab__icon">{{ fileIcon(tab) }}</span>
                 <span class="tab__name">{{ tab.name }}</span>
+                <span v-if="isDirty(tab.path)" class="tab__dirty" title="未保存"></span>
                 <span class="tab__close material-symbols-outlined" @click.stop="closeTab(tab.path)" title="关闭">close</span>
               </button>
             </div>
@@ -290,9 +296,10 @@
 <button class="popmenu__item" type="button" @click="tabMenuAction('others')"><span class="material-symbols-outlined">close</span><span class="flex-1">关闭其他</span></button>
 <button class="popmenu__item" type="button" @click="tabMenuAction('all')"><span class="material-symbols-outlined">cancel_presentation</span><span class="flex-1">关闭全部</span></button>
             <div class="popmenu__sep"></div>
-            <button class="popmenu__item" type="button" @click="tabMenuAction('copy')"><span class="material-symbols-outlined">content_copy</span><span class="flex-1">复制路径</span></button>
+            <button class="popmenu__item" type="button" @click="tabMenuAction('copy')"><span class="material-symbols-outlined">content_copy</span><span class="flex-1">复制相对地址</span></button>
             <button class="popmenu__item" type="button" @click="tabMenuAction('download')"><span class="material-symbols-outlined">download</span><span class="flex-1">下载文件</span></button>
           </div>
+
 
           <div class="progress-rail" aria-hidden="true"><span :style="{ width: readProgress + '%' }"></span></div>
 
@@ -443,7 +450,7 @@
               :aria-label="theme === 'dark' ? '切换到浅色' : '切换到深色'">
               <span class="material-symbols-outlined">{{ theme === 'dark' ? 'light_mode' : 'dark_mode' }}</span>
             </button>
-            <span class="welcome__version">v1.18</span>
+            <span class="welcome__version">v1.24</span>
           </span>
         </div>
 
@@ -709,7 +716,33 @@ Folio.viewers.register({
       </div>
     </transition>
 
+    <!-- 文件树右键菜单：放在最外层，避免被滚动容器裁切 -->
+    <div v-if="nodeMenu" class="tabmenu nodmenu" :style="{ left: nodeMenu.x + 'px', top: nodeMenu.y + 'px' }" @click.stop>
+      <div class="popmenu__label">{{ nodeMenu.node.name }}</div>
+      <button class="popmenu__item" type="button" @click="nodeMenuAction('open')">
+        <span class="material-symbols-outlined">{{ nodeMenu.node.kind === 'directory' ? 'folder_open' : 'open_in_new' }}</span>
+        <span class="flex-1">{{ nodeMenu.node.kind === 'directory' ? '展开 / 收起' : '打开文件' }}</span>
+      </button>
+      <button v-if="nodeMenu.node.kind === 'file'" class="popmenu__item" type="button" @click="nodeMenuAction('download')">
+        <span class="material-symbols-outlined">download</span><span class="flex-1">下载文件</span>
+      </button>
+      <div class="popmenu__sep"></div>
+      <button class="popmenu__item" type="button" @click="nodeMenuAction('copy-rel')">
+        <span class="material-symbols-outlined">content_copy</span><span class="flex-1">复制相对地址</span>
+      </button>
+      <div class="popmenu__sep"></div>
+      <button class="popmenu__item" type="button" @click="nodeMenuAction('rename')">
+        <span class="material-symbols-outlined">drive_file_rename_outline</span><span class="flex-1">重命名</span>
+      </button>
+      <button class="popmenu__item popmenu__item--danger" type="button" @click="nodeMenuAction('delete')">
+        <span class="material-symbols-outlined">delete</span><span class="flex-1">删除</span>
+      </button>
+    </div>
+
+    <folio-dialog></folio-dialog>
+
     <!-- ============ Toast ============ -->
+
     <div class="toast-host" aria-live="polite">
       <transition-group name="toast">
         <div v-for="t in toasts" :key="t.id" class="toast" :class="'toast--' + t.type">

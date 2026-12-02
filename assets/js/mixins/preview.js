@@ -3,14 +3,15 @@ import { viewers, normalizePath, dirnameOf, joinPath, copyText } from '../core.j
 /* Document opening, viewer mounting, viewer context and preview toolbar actions. */
 export const previewMixin = {
   methods: {
-    async openPath(path) {
+    async openPath(path, options) {
       const clean = normalizePath(path);
+      const entryOpts = options || {};
       const entry = this.filesMap.get(clean);
-      if (entry) { this.openFile(entry); return; }
+      if (entry) { this.openFile(entry, entryOpts); return; }
       const indexed = this.findIndexedFile(clean);
-      if (indexed) { this.openFile(indexed); return; }
+      if (indexed) { this.openFile(indexed, entryOpts); return; }
       const node = this.findTreeNode(clean);
-      if (node && node.kind === 'file') { this.openFile(node); return; }
+      if (node && node.kind === 'file') { this.openFile(node, entryOpts); return; }
       this.notify('找不到这个文件：' + path, 'error');
     },
 
@@ -186,6 +187,18 @@ export const previewMixin = {
 
       const ctx = {
         file, path: file.path, root: self.root,
+        /* Saved edits survive remounts; the editor starts from the buffer. */
+        get initialText() { return self.editedValue(file.path); },
+        get editable() { return self.isEditable(file.path); },
+        onEdit: (value, original) => {
+          if (!alive()) return;
+          self.markEdited(file.path, value, original);
+          if (self.activePath === file.path) self.reapplyEditorSettings();
+          window.dispatchEvent(new CustomEvent('folio:edits'));
+        },
+        isDirty: () => self.isDirty(file.path),
+        save: () => { if (alive()) self.savePath(file.path); },
+        setSetting: (group, key, value) => { if (alive()) self.updateSetting(group, key, value); },
         get theme() { return document.documentElement.getAttribute('data-theme') || 'light'; },
         get truncated() { return scope.truncated; },
         get signal() { return null; },

@@ -43,9 +43,33 @@ registerSettingsSection({
   title: 'Markdown 阅读',
   icon: 'article',
   order: 20,
-  defaults: { fontSize: 16.5 },
+  defaults: { fontSize: 16.5, maxWidth: 792 },
   fields: [
-    { key: 'fontSize', label: '正文字号', type: 'range', min: 12, max: 24, step: 0.5, unit: 'px' }
+    { key: 'fontSize', label: '正文字号', type: 'range', min: 12, max: 24, step: 0.5, unit: 'px' },
+    { key: 'maxWidth', label: '正文最大宽度', type: 'range', min: 560, max: 1200, step: 20, unit: 'px' }
+  ]
+});
+
+/* General settings: theme, tree density and motion. Kept in the same store so
+   the settings dialog, keyboard shortcut and menu are always in sync. */
+registerSettingsSection({
+  id: 'general',
+  title: '通用',
+  icon: 'tune',
+  order: 5,
+  defaults: { theme: 'system', treeRow: 27, treeFont: 12, reduceMotion: false },
+  fields: [
+    {
+      key: 'theme', label: '外观主题', type: 'select', pickLabel: '选择界面主题', pickIcon: 'palette',
+      options: [
+        { label: '跟随系统', value: 'system', icon: 'brightness_auto' },
+        { label: '浅色', value: 'light', icon: 'light_mode' },
+        { label: '深色', value: 'dark', icon: 'dark_mode' }
+      ]
+    },
+    { key: 'treeRow', label: '文件树行高', type: 'range', min: 24, max: 36, step: 1, unit: 'px' },
+    { key: 'treeFont', label: '文件树字号', type: 'range', min: 11, max: 15, step: 0.5, unit: 'px' },
+    { key: 'reduceMotion', label: '减少界面动效', type: 'switch' }
   ]
 });
 
@@ -121,10 +145,15 @@ export function applySettings(settings) {
   const root = document.documentElement;
   const editor = (settings && settings.editor) || viewerSettings('editor');
   const reader = (settings && settings.reader) || viewerSettings('markdown');
+  const general = (settings && settings.general) || viewerSettings('general');
   root.style.setProperty('--code-font-family', editor.fontFamily);
   root.style.setProperty('--code-font-size', editor.fontSize + 'px');
   root.style.setProperty('--code-line-height', editor.lineHeight + 'px');
   root.style.setProperty('--code-font-weight', editor.fontWeight === 'bold' ? '600' : '400');
   root.style.setProperty('--reader-font-size', reader.fontSize + 'px');
+  root.style.setProperty('--reader-max', (reader.maxWidth || 792) + 'px');
+  root.style.setProperty('--tree-row', (general.treeRow || 27) + 'px');
+  root.style.setProperty('--tree-font', (general.treeFont || 12) + 'px');
+  root.dataset.reduceMotion = general.reduceMotion ? 'on' : 'off';
   root.dataset.imageChecker = settings && settings.image && settings.image.checker === false ? 'off' : 'on';
 }

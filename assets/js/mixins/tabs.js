@@ -18,11 +18,14 @@ export const tabsMixin = {
     },
     activateTab(path) {
       if (this.activeFile && this.activeFile.path === path) return;
-      this.openPath(path);
+      /* Switching tabs never asks: edits are kept per path and restored when
+         that tab is opened again. Only closing/discarding prompts. */
+      this.openPath(path, { skipGuard: true });
     },
-    closeTab(path) {
+    async closeTab(path) {
       const idx = this.tabs.findIndex(tab => tab.path === path);
       if (idx < 0) return;
+      if (!(await this.guardDirty(path))) return;
       const wasActive = this.activeFile && this.activeFile.path === path;
       const next = this.tabs.slice();
       next.splice(idx, 1);
@@ -32,11 +35,31 @@ export const tabsMixin = {
       if (fallback) this.openPath(fallback.path);
       else this.showOverview();
     },
-    closeAllTabs() {
+    async closeAllTabs() {
+      const dirty = this.dirtyPaths.slice();
+      if (dirty.length) {
+        const ok = await this.confirmDialog({
+          title: '关闭全部标签？',
+          message: dirty.length + ' 个标签有未保存的修改，关闭后这些改动会丢失。',
+          icon: 'warning', danger: true, confirmText: '继续关闭'
+        });
+        if (!ok) return;
+        dirty.forEach(path => this.forgetEdit(path));
+      }
       this.tabs = [];
       if (this.activeFile) this.showOverview();
     },
-    closeOtherTabs(path) {
+    async closeOtherTabs(path) {
+      const dirty = this.dirtyPaths.filter(item => item !== path);
+      if (dirty.length) {
+        const ok = await this.confirmDialog({
+          title: '关闭其他标签？',
+          message: dirty.length + ' 个标签有未保存的修改，关闭后这些改动会丢失。',
+          icon: 'warning', danger: true, confirmText: '继续关闭'
+        });
+        if (!ok) return;
+        dirty.forEach(item => this.forgetEdit(item));
+      }
       this.tabs = this.tabs.filter(tab => tab.path === path);
       if (!this.activeFile || this.activeFile.path !== path) this.openPath(path);
     },

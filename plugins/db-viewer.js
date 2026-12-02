@@ -71,7 +71,19 @@
     plugin: true,
     fullscreen: true,
     match: isDatabase,
+    settings: {
+      title: '数据库（SQLite）',
+      icon: 'database',
+      order: 80,
+      defaults: { rowLimit: 500, showSchema: true },
+      fields: [
+        { key: 'rowLimit', label: '每张表最多显示', type: 'range', min: 50, max: 2000, step: 50, unit: '行' },
+        { key: 'showSchema', label: '显示建表 SQL', type: 'switch' }
+      ]
+    },
     async mount(el, ctx) {
+      const cfg = (window.FolioSettings && FolioSettings.viewerSettings('database')) || {};
+      const rowLimit = Math.max(10, Number(cfg.rowLimit) || 500);
       const root = document.createElement('div');
       root.className = 'db-viewer';
       root.innerHTML = '<div class="db-loading"><span class="material-symbols-outlined">database</span>' +
@@ -155,6 +167,7 @@
 
         const schema = document.createElement('details');
         schema.className = 'db-schema';
+        if (cfg.showSchema === false) schema.hidden = true;
         schema.innerHTML = '<summary>查看建表 SQL</summary><pre>' +
           Folio.utils.escapeHtml(tables.rows.map(row => row.sql).filter(Boolean).join('\n\n')) + '</pre>';
         root.appendChild(schema);
@@ -167,13 +180,13 @@
         const showTable = (name) => {
           if (!name) { result.innerHTML = ''; return; }
           const safe = name.replace(/"/g, '""');
-          const data = query('SELECT * FROM "' + safe + '" LIMIT 500');
+          const data = query('SELECT * FROM "' + safe + '" LIMIT ' + rowLimit);
           const columns = data.columns;
           const rows = normalizeRows(data.rows);
           const count = query('SELECT COUNT(*) AS count FROM "' + safe + '"');
           const total = count.rows.length ? count.rows[0].count : rows.length;
           result.innerHTML = tableHtml(name, columns, rows, total) +
-            (total > 500 ? '<p class="db-note">仅显示前 500 行。</p>' : '') +
+            (total > rowLimit ? '<p class="db-note">仅显示前 ' + rowLimit + ' 行。</p>' : '') +
             '<button type="button" class="btn btn--ghost btn--tiny db-copy" data-table="' + Folio.utils.escapeHtml(name) + '">复制为 CSV</button>';
           picker.setValue(name);
           result.querySelector('.db-copy').addEventListener('click', () => {

@@ -22,6 +22,9 @@ export const settingsMixin = {
       if (id === 'markdown') return 'markdown';
       if (id === 'media') return 'media';
       if (id === 'image' || id === 'svg') return 'image';
+      if (id === 'code' || id === 'text') return 'editor';
+      /* Plugins declare a section under their own viewer id. */
+      if (id && settingsSection(id)) return id;
       return 'editor';
     },
     /* Called when the viewer registry changes, so plugin sections appear immediately. */
@@ -43,10 +46,12 @@ export const settingsMixin = {
       this.settings = next;
       saveSettings(next);
       applySettings(next);
+      window.dispatchEvent(new CustomEvent('folio:settings'));
       if (group === 'editor') this.reapplyEditorSettings();
       if (group === 'markdown') this.refreshReaderFont();
       if (group === 'image') this.refreshImageOptions();
       if (group === 'media') this.refreshMediaOptions();
+      if (group === 'general' && key === 'theme') this.applyThemePreference(value);
       /* Any other viewer that declares its own section re-renders with the new values. */
       if (this.activeViewer && this.activeViewer.id === group && !['editor', 'markdown', 'image', 'media'].includes(group)) {
         this.refreshActiveViewer();
@@ -61,6 +66,15 @@ export const settingsMixin = {
       this.refreshReaderFont();
       this.refreshActiveViewer();
       this.notify('已恢复默认设置', 'ok');
+      this.applyThemePreference(this.settings.general.theme);
+    },
+    /* Theme follows the general setting; the toolbar button flips the same value. */
+    applyThemePreference(value) {
+      const preference = value || 'system';
+      const prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+      const resolved = preference === 'system' ? (prefersDark ? 'dark' : 'light') : preference;
+      this.theme = resolved;
+      localStorage.setItem('folio.theme', resolved);
     },
     /* A viewer that declares settings can rerender itself when its group changes. */
     refreshActiveViewer() {

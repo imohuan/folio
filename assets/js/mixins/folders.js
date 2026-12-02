@@ -34,9 +34,10 @@ export const folderMixin = {
       }
       try {
         let permission = 'granted';
-        if (entry.handle.queryPermission) permission = await entry.handle.queryPermission({ mode: 'read' });
+        /* Ask for read-write once, so rename/delete/save work without extra prompts. */
+        if (entry.handle.queryPermission) permission = await entry.handle.queryPermission({ mode: 'readwrite' });
         if (permission !== 'granted' && entry.handle.requestPermission) {
-          permission = await entry.handle.requestPermission({ mode: 'read' });
+          permission = await entry.handle.requestPermission({ mode: 'readwrite' });
         }
         if (permission !== 'granted') {
           this.notify('浏览器需要你点一下才能恢复“' + name + '”，请在历史文件夹里选择它', 'info');
@@ -53,9 +54,13 @@ export const folderMixin = {
     },
 
     async pickFolder() {
+      for (const path of this.dirtyPaths.slice()) {
+        if (!(await this.guardDirty(path))) return;
+      }
       if (window.showDirectoryPicker) {
         try {
-          const handle = await window.showDirectoryPicker({ mode: 'read' });
+          /* Read-write keeps rename/delete/save working later without another prompt. */
+          const handle = await window.showDirectoryPicker({ mode: 'readwrite' });
           await this.loadDirectoryHandle(handle);
           return;
         } catch (err) {
@@ -279,9 +284,13 @@ export const folderMixin = {
         const handle = target && target.handle;
         if (!handle) { this.notify('还没有最近打开的文件夹', 'info'); return; }
         let permission = 'granted';
-        if (handle.queryPermission) permission = await handle.queryPermission({ mode: 'read' });
-        if (permission !== 'granted' && handle.requestPermission) permission = await handle.requestPermission({ mode: 'read' });
+        if (handle.queryPermission) permission = await handle.queryPermission({ mode: 'readwrite' });
+        if (permission !== 'granted' && handle.requestPermission) permission = await handle.requestPermission({ mode: 'readwrite' });
         if (permission !== 'granted') { this.notify('需要重新授权读取这个文件夹', 'info'); return; }
+        /* A dirty file must not disappear silently when switching folders. */
+        for (const path of this.dirtyPaths.slice()) {
+          if (!(await this.guardDirty(path))) return;
+        }
         await this.loadDirectoryHandle(handle);
         this.recentMenuOpen = false;
       } catch (err) {
@@ -602,6 +611,29 @@ export const folderMixin = {
     revealFolder(path) {
       this.filter = '';
       this.expandAncestors(path + '/x');
+    },
+
+    /* Sidebar "locate" button: open every ancestor of the active file, load the
+       folders that were never expanded, then scroll its row into view. */
+    async revealActiveFile() {
+      const path = this.activePath || (this.activeFile && this.activeFile.path) || '';
+      if (!path) { this.notify('先打开一个文件再定位', 'info'); return; }
+      if (this.filter) this.filter = '';
+      if (window.innerWidth <= 860) this.sidebarOpen = true;
+      this.expandAncestors(path);
+      const parts = normalizePath(path).split('/');
+      parts.pop();
+      let walk = '';
+      for (const part of parts) {
+        walk = walk ? walk + '/' + part : part;
+        const node = this.findTreeNode(walk);
+        if (node && node.kind === 'directory' && !node.loaded) await this.ensureDirLoaded(node);
+        this.expanded = Object.assign({}, this.expanded, { [walk]: true });
+      }
+      await this.$nextTick();
+      const scroller = this.$refs.treeScroll;
+      const row = scroller && scroller.querySelector('[data-path="' + (window.CSS && CSS.escape ? CSS.escape(normalizePath(path)) : normalizePath(path)) + '"]');
+      if (row) row.scrollIntoView({ block: 'center', behavior: this.settings.general.reduceMotion ? 'auto' : 'smooth' });
     }
   }
 };

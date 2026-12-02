@@ -9,14 +9,17 @@ export const FileNode = {
     expanded: { type: Object, required: true },
     query: String,
     forceOpen: Boolean,
-    pending: { type: Object, default: () => ({}) }
+    pending: { type: Object, default: () => ({}) },
+    dirty: { type: Object, default: () => ({}) }
   },
-  emits: ['open', 'toggle'],
+  emits: ['open', 'toggle', 'menu'],
   computed: {
     isDir() { return this.node.kind === 'directory'; },
-    isOpen() { return this.forceOpen || this.isOnPath || !!this.expanded[this.node.path]; },
-    isOnPath() { return !!this.activePath && this.node.path && this.activePath.indexOf(this.node.path + '/') === 0; },
+    /* Only the explicit expand state opens a folder. Deriving it from the
+       active file made ancestors impossible to collapse while a child was open. */
+    isOpen() { return this.forceOpen || !!this.expanded[this.node.path]; },
     isActive() { return !this.isDir && this.activePath === this.node.path; },
+    isDirty() { return !this.isDir && !!this.dirty[this.node.path]; },
     highlightHtml() {
       const name = this.node.name;
       const query = (this.query || '').trim();
@@ -44,20 +47,22 @@ export const FileNode = {
   },
   template: `
     <div class="tree-node">
-      <button class="tree-row" :class="{ 'is-active': isActive, 'is-pending': isDir && pending[node.path] }" :style="rowStyle" type="button"
-        @click="click" :title="node.path || node.name" :aria-expanded="isDir ? isOpen : null">
+      <button class="tree-row" :class="{ 'is-active': isActive, 'is-pending': isDir && pending[node.path] }" :style="rowStyle" type="button" :data-path="node.path"
+        @click="click" @contextmenu.prevent.stop="$emit('menu', { event: $event, node })"
+        :title="node.path || node.name" :aria-expanded="isDir ? isOpen : null">
         <span v-if="isDir" class="tree-row__twist" :class="{ 'is-open': isOpen, 'is-loading': pending[node.path] }">
           <span class="material-symbols-outlined">{{ pending[node.path] ? 'progress_activity' : 'chevron_right' }}</span>
         </span>
         <span v-else class="tree-row__spacer"></span>
         <span class="material-symbols-outlined tree-row__icon">{{ icon }}</span>
         <span class="tree-row__name" v-html="highlightHtml"></span>
+        <span v-if="isDirty" class="tree-row__dirty" title="有未保存的修改"></span>
         <span class="tree-row__badge">{{ badge }}</span>
       </button>
       <div v-if="isDir && isOpen && node.children && node.children.length" class="tree-children">
         <file-node v-for="child in node.children" :key="child.path" :node="child" :depth="depth + 1"
-          :active-path="activePath" :expanded="expanded" :query="query" :force-open="forceOpen" :pending="pending"
-          @open="$emit('open', $event)" @toggle="$emit('toggle', $event)"></file-node>
+          :active-path="activePath" :expanded="expanded" :query="query" :force-open="forceOpen" :pending="pending" :dirty="dirty"
+          @open="$emit('open', $event)" @toggle="$emit('toggle', $event)" @menu="$emit('menu', $event)"></file-node>
       </div>
       <div v-else-if="isDir && isOpen && pending[node.path]" class="tree-loading" aria-hidden="true">
         <span class="tree-loading__bar"></span>
