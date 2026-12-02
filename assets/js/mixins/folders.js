@@ -5,6 +5,53 @@ import {
 /* Folder sources: lazy directory tree, background search index, recent handle. */
 export const folderMixin = {
   methods: {
+    /* The folder lives in the query string (?folder=name) so a refresh can
+       come back into the same folder. Handles themselves cannot be put in a
+       URL, so the name is used to look up the saved handle. */
+    setFolderQuery(name) {
+      try {
+        const url = new URL(location.href);
+        if (name) url.searchParams.set('folder', name);
+        else url.searchParams.delete('folder');
+        history.replaceState(null, '', url.pathname + url.search + url.hash);
+      } catch (err) { /* ignore */ }
+    },
+
+    folderQueryName() {
+      try { return new URL(location.href).searchParams.get('folder') || ''; }
+      catch (err) { return ''; }
+    },
+
+    /* Re-open the folder named in the URL after a refresh. */
+    async resumeFolderFromQuery() {
+      const name = this.folderQueryName();
+      if (!name) return false;
+      if (name === 'demo') { await this.loadDemo(); return true; }
+      const entry = (this.recentFolders || []).find(item => item.name === name);
+      if (!entry || !entry.handle) {
+        this.notify('这个文件夹需要重新授权，请从历史文件夹里打开“' + name + '”', 'info');
+        return false;
+      }
+      try {
+        let permission = 'granted';
+        if (entry.handle.queryPermission) permission = await entry.handle.queryPermission({ mode: 'read' });
+        if (permission !== 'granted' && entry.handle.requestPermission) {
+          permission = await entry.handle.requestPermission({ mode: 'read' });
+        }
+        if (permission !== 'granted') {
+          this.notify('浏览器需要你点一下才能恢复“' + name + '”，请在历史文件夹里选择它', 'info');
+          return false;
+        }
+        /* Restoring from ?folder= must not rewrite the URL or re-enter a loop. */
+        await this.loadDirectoryHandle(entry.handle, { quiet: true, fromQuery: true });
+        return true;
+      } catch (err) {
+        console.warn('恢复文件夹失败', err);
+        this.notify('恢复文件夹失败，请从历史文件夹重新打开', 'error');
+        return false;
+      }
+    },
+
     async pickFolder() {
       if (window.showDirectoryPicker) {
         try {
@@ -38,6 +85,7 @@ export const folderMixin = {
         this.indexEntries = [];
         this.handleMap = new Map();
         this.commitRoot(root, this.collectEntries(root));
+        if (!opts.fromQuery) this.setFolderQuery(handle.name);
         this.saveRecentFolder(handle);
         if (!opts.quiet) this.notify('已打开 ' + handle.name + '，展开目录时再读取内容', 'ok');
         this.buildSearchIndex(handle);
@@ -269,6 +317,7 @@ export const folderMixin = {
     },
 
     async reloadFolder() {
+      if (this.loading) return;
       if (this.dirHandle) {
         const keepPath = this.activePath;
         await this.loadDirectoryHandle(this.dirHandle, { quiet: true });
@@ -276,9 +325,13 @@ export const folderMixin = {
         this.notify('已重新读取目录', 'ok');
         return;
       }
-      if (this.loading) return;
-      this.notify('文件来自一次性选择，请重新打开文件夹以刷新', 'info');
-      this.pickFolder();
+      /* The bundled demo has no directory handle; reload it from the manifest. */
+      if (this.root && this.root.demo) {
+        await this.loadDemo();
+        return;
+      }
+      /* Files chosen through <input webkitdirectory> cannot be re-read. */
+      this.notify('这个文件夹来自一次性选择，请用「打开文件夹」重新选择', 'info');
     },
 
     async toggleSkipHeavy() {
@@ -318,6 +371,7 @@ export const folderMixin = {
       sortTree(root);
       this.loadDone = files.length;
       this.commitRoot(root, entries);
+      this.setFolderQuery(rootName);
       this.loading = false;
       this.notify('已打开 ' + rootName, 'ok');
     },
@@ -377,7 +431,7 @@ export const folderMixin = {
         const manifest = await manifestResponse.json();
         const list = manifest.files || [];
         this.loadTotal = list.length;
-        const root = { kind: 'directory', name: manifest.name || 'folio-demo', path: '', children: [], loaded: true };
+      const root = { kind: 'directory', name: manifest.name || 'folio-demo', path: '', children: [], loaded: true, demo: true };
         const files = [];
         for (const item of list) {
           if (this.abortCtrl.signal.aborted) throw Object.assign(new Error('aborted'), { name: 'AbortError' });
@@ -396,6 +450,7 @@ export const folderMixin = {
         sortTree(root);
         this.dirHandle = null;
         const restored = this.commitRoot(root, files);
+        this.setFolderQuery('demo');
         this.toastDemoLoaded(restored);
       } catch (err) {
         if (err && err.name === 'AbortError') this.notify('已取消载入', 'info');

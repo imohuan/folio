@@ -26,10 +26,13 @@ export const uiMixin = {
       if (idx < 0) return escapeHtml(name);
       return escapeHtml(name.slice(0, idx)) + '<mark>' + escapeHtml(name.slice(idx, idx + q.length)) + '</mark>' + escapeHtml(name.slice(idx + q.length));
     },
-    notify(message, type) {
+    /* `replace` removes an earlier toast with that tag so one action shows one message. */
+    notify(message, type, options) {
+      const opts = options || {};
+      if (opts.replace) this.toasts = this.toasts.filter(t => t.tag !== opts.replace);
       const id = ++this.toastSeq;
       const icons = { ok: 'check_circle', success: 'check_circle', error: 'error', warn: 'warning', info: 'info' };
-      this.toasts.push({ id, message, type: type || 'info', icon: icons[type] || 'info' });
+      this.toasts.push({ id, message, type: type || 'info', icon: icons[type] || 'info', tag: opts.tag || '' });
       setTimeout(() => { this.toasts = this.toasts.filter(t => t.id !== id); }, type === 'error' ? 4200 : 2600);
     },
     applyTheme(value) {

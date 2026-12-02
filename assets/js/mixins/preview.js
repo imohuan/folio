@@ -82,6 +82,9 @@ export const previewMixin = {
 
     async mountViewer(file) {
       if (!file) return;
+      /* A file that a declared plugin handles should load that plugin first,
+         even if a generic viewer (text/fallback) could technically open it. */
+      if (!this.currentViewerId) await this.loadPluginForFile(file);
       const token = ++this.mountToken;
       const viewer = this.currentViewerId ? viewers.get(this.currentViewerId) : viewers.pick(file);
       if (!viewer) { this.viewerError = '没有可用的查看器'; return; }
@@ -107,7 +110,7 @@ export const previewMixin = {
           return;
         }
         this.cleanupFn = typeof cleanup === 'function' ? cleanup : null;
-        if (viewer.id === 'fallback') this.tryLazyPlugins(file);
+        /* Plugins are already resolved before picking a viewer. */
         // Settings may have font/option changes that the viewer reads on mount.
         this.viewerMountedAt = Date.now();
         this.readProgress = 0;
@@ -122,19 +125,26 @@ export const previewMixin = {
       }
     },
 
-    async tryLazyPlugins(file) {
-      // A database (or other heavy format) only pays for its viewer once opened.
+
+    /* Load the manifest plugin for this extension (if any), so viewers.pick()
+       below can choose it. This only loads; mountViewer does the rendering. */
+    async loadPluginForFile(file) {
+      if (!file) return;
+      if (this.pluginLoadingFor) return;
       if (!this.pluginsFetched) await this.loadAvailablePlugins();
-      if (!file || !this.availablePlugins.length) return;
-      const ext = file.name.split('.').pop().toLowerCase();
-      const plugin = this.availablePlugins.find(item => (item.extensions || []).includes(ext));
-      if (!plugin) return;
-      const loading = this.currentViewerId;
-      this.notify('正在为 .' + ext + ' 载入查看器…', 'info');
-      await this.loadPlugin(plugin);
-      if (this.currentViewerId !== loading) return;
-      const candidate = viewers.pick(file);
-      if (candidate && candidate.id !== 'fallback') this.forceViewer(candidate);
+      if (!this.availablePlugins.length) return;
+      const ext = String(file.name || '').split('.').pop().toLowerCase();
+      const plugin = this.availablePlugins.find(item => (item.extensions || []).map(e => String(e).toLowerCase()).includes(ext));
+      if (!plugin || plugin.loading) return;
+      /* One "loading" toast here, one "loaded" toast from loadPlugin(). */
+      console.info('[folio] loading plugin for .' + ext);
+      this.pluginLoadingFor = plugin.id;
+      try { await this.loadPlugin(plugin); }
+      finally {
+        this.pluginLoadingFor = '';
+        /* Stale "loading" toast, in case the plugin script registered nothing. */
+        if (!viewers.get(plugin.id)) setTimeout(() => { this.toasts = this.toasts.filter(t => t.tag !== 'plugin-loading'); }, 300);
+      }
     },
 
     /* Lift a viewer's own toolbar into the document title row, so the stage keeps its height. */
@@ -335,7 +345,12 @@ export const previewMixin = {
       this.readProgress = 0;
       this.previewFullscreen = false;
       document.title = (this.root ? this.root.name + ' · ' : '') + 'Folio';
-      try { history.replaceState(null, '', location.pathname + location.search); } catch (err) { /* ignore */ }
+      /* Going back to the overview keeps ?folder=, so a refresh stays in the folder. */
+      try {
+        const url = new URL(location.href);
+        url.hash = '';
+        history.replaceState(null, '', url.pathname + url.search);
+      } catch (err) { /* ignore */ }
     },
     goHome() { if (this.root) this.showOverview(); },
     openFirstMarkdown() { if (this.firstMarkdown) this.openFile(this.firstMarkdown); }

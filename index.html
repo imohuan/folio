@@ -149,61 +149,6 @@
           <span class="material-symbols-outlined">{{ tocOpen ? 'right_panel_close' : 'right_panel_open' }}</span>
         </button>
 
-        <button class="icon-btn" type="button" @click="openPalette"
-          :title="isMac ? '搜索文件  ⌘K' : '搜索文件  Ctrl K'" aria-label="搜索文件">
-          <span class="material-symbols-outlined">search</span>
-        </button>
-        <button v-if="root" class="icon-btn" type="button" @click="openPlugins" title="查看器与插件" aria-label="查看器与插件">
-          <span class="material-symbols-outlined">extension</span>
-          <span class="icon-btn__dot" v-if="pendingPlugins.length" :title="pendingPlugins.length + ' 个可安装插件'"></span>
-        </button>
-        <button class="icon-btn" type="button" @click="toggleTheme" :title="theme === 'dark' ? '切换到浅色' : '切换到深色'" aria-label="切换主题">
-          <span class="material-symbols-outlined">{{ theme === 'dark' ? 'light_mode' : 'dark_mode' }}</span>
-        </button>
-        <button class="icon-btn" type="button" @click="openSettings()" title="设置" aria-label="设置">
-          <span class="material-symbols-outlined">tune</span>
-        </button>
-        <div class="menu-anchor">
-          <button class="icon-btn" type="button" @click.stop="toggleMenu" title="更多选项" aria-label="更多选项" :aria-expanded="menuOpen">
-            <span class="material-symbols-outlined">more_horiz</span>
-          </button>
-          <transition name="pop">
-            <div v-if="menuOpen" class="popmenu popmenu--right" @click.stop>
-              <div class="popmenu__label">视图</div>
-              <button v-if="activeFile" class="popmenu__item" type="button" @click="toggleToc">
-                <span class="material-symbols-outlined">toc</span>
-                <span class="flex-1">页面目录</span>
-                <span class="check" v-if="tocOpen">check</span>
-              </button>
-              <button class="popmenu__item" type="button" @click="toggleHidden">
-                <span class="material-symbols-outlined">visibility</span>
-                <span class="flex-1">显示隐藏文件</span>
-                <span class="check" v-if="showHidden">check</span>
-              </button>
-              <button class="popmenu__item" type="button" @click="toggleSkipHeavy">
-                <span class="material-symbols-outlined">filter_alt</span>
-                <span class="flex-1">忽略 node_modules</span>
-                <span class="check" v-if="skipHeavy">check</span>
-              </button>
-              <div class="popmenu__sep"></div>
-              <button class="popmenu__item" type="button" @click="openShortcuts">
-                <span class="material-symbols-outlined">keyboard</span><span class="flex-1">快捷键</span><kbd>?</kbd>
-              </button>
-              <button v-if="root" class="popmenu__item" type="button" @click="reloadFolder">
-                <span class="material-symbols-outlined">refresh</span><span class="flex-1">重新读取文件夹</span>
-              </button>
-              <button class="popmenu__item" type="button" @click="openPlugins">
-                <span class="material-symbols-outlined">extension</span><span class="flex-1">插件与扩展</span>
-              </button>
-              <button v-if="root" class="popmenu__item" type="button" @click="showOverview">
-                <span class="material-symbols-outlined">dashboard</span><span class="flex-1">文件夹概览</span>
-              </button>
-              <button class="popmenu__item" type="button" @click="pickFolder">
-                <span class="material-symbols-outlined">drive_folder_upload</span><span class="flex-1">打开文件夹…</span>
-              </button>
-            </div>
-          </transition>
-        </div>
         <button class="btn btn--ink appbar__open" type="button" @click="pickFolder">
           <span class="material-symbols-outlined icon-16">drive_folder_upload</span>
           <span class="appbar__open-label">打开文件夹</span>
@@ -259,11 +204,57 @@
             <span class="flex-1 truncate">{{ indexState.running ? '后台索引中 · ' + indexState.scanned.toLocaleString() : indexEntries.length.toLocaleString() + ' 个文件可搜索' }}</span>
             <span class="index-state__dirs" v-if="indexState.running">{{ indexState.dirs.toLocaleString() }} 目录</span>
           </div>
-          <button class="side-link" type="button" @click="openPlugins">
-            <span class="material-symbols-outlined">extension</span>
-            <span class="flex-1">查看器插件</span>
-            <span class="count-pill">{{ viewers.length }}</span>
-          </button>
+          <div class="side-actions">
+            <button class="icon-btn" type="button" @click="openPalette"
+              :title="isMac ? '搜索文件  ⌘K' : '搜索文件  Ctrl K'" aria-label="搜索文件">
+              <span class="material-symbols-outlined">search</span>
+            </button>
+            <button class="icon-btn" type="button" @click="reloadFolder" title="重新读取文件夹" aria-label="重新读取文件夹">
+              <span class="material-symbols-outlined">refresh</span>
+            </button>
+            <button class="icon-btn" type="button" @click="showOverview" title="文件夹概览" aria-label="文件夹概览">
+              <span class="material-symbols-outlined">dashboard</span>
+            </button>
+            <button class="icon-btn" type="button" @click="openPlugins" title="查看器与插件" aria-label="查看器与插件">
+              <span class="material-symbols-outlined">extension</span>
+              <span class="icon-btn__dot" v-if="pendingPlugins.length" :title="pendingPlugins.length + ' 个可安装插件'"></span>
+            </button>
+            <button class="icon-btn" type="button" @click="openShortcuts" title="快捷键" aria-label="快捷键">
+              <span class="material-symbols-outlined">keyboard</span>
+            </button>
+            <button class="icon-btn" type="button" @click="toggleTheme" :title="theme === 'dark' ? '切换到浅色' : '切换到深色'" aria-label="切换主题">
+              <span class="material-symbols-outlined">{{ theme === 'dark' ? 'light_mode' : 'dark_mode' }}</span>
+            </button>
+            <button class="icon-btn" type="button" @click="openSettings()" title="设置" aria-label="设置">
+              <span class="material-symbols-outlined">tune</span>
+            </button>
+            <span class="side-actions__spacer"></span>
+            <div class="menu-anchor">
+              <button class="icon-btn" type="button" @click.stop="toggleMenu" title="更多选项" aria-label="更多选项" :aria-expanded="menuOpen">
+                <span class="material-symbols-outlined">more_horiz</span>
+              </button>
+              <transition name="pop">
+                <div v-if="menuOpen" class="popmenu popmenu--left side-menu" @click.stop>
+                  <div class="popmenu__label">视图</div>
+                  <button v-if="activeFile" class="popmenu__item" type="button" @click="toggleToc">
+                    <span class="material-symbols-outlined">toc</span>
+                    <span class="flex-1">页面目录</span>
+                    <span class="check" v-if="tocOpen">check</span>
+                  </button>
+                  <button class="popmenu__item" type="button" @click="toggleHidden">
+                    <span class="material-symbols-outlined">visibility</span>
+                    <span class="flex-1">显示隐藏文件</span>
+                    <span class="check" v-if="showHidden">check</span>
+                  </button>
+                  <button class="popmenu__item" type="button" @click="toggleSkipHeavy">
+                    <span class="material-symbols-outlined">filter_alt</span>
+                    <span class="flex-1">忽略 node_modules</span>
+                    <span class="check" v-if="skipHeavy">check</span>
+                  </button>
+                </div>
+              </transition>
+            </div>
+          </div>
           <div class="privacy-note">
             <span class="privacy-note__dot"></span>
             文件只在本地读取
@@ -446,7 +437,7 @@
       <div class="welcome__inner">
         <div class="welcome__top">
           <span class="welcome__eyebrow">LOCAL-FIRST · DOCUMENT VIEWER</span>
-          <span class="welcome__version">v1.16</span>
+          <span class="welcome__version">v1.17</span>
         </div>
 
         <div class="welcome__hero">

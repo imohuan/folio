@@ -19,6 +19,8 @@ export function registerBuiltins() {
     description: '标题目录、代码高亮、图片与相对链接',
     extensions: MARKDOWN_EXT, priority: 100, mount: mountMarkdown
   });
-  [imageViewer(), svgViewer(), mediaViewer(), pdfViewer(), codeViewer(), textViewer(), fallbackViewer()]
+  /* Text registers before code: both match plain files, and the higher
+     priority wins, so unknown text opens in the plain reader by default. */
+  [imageViewer(), svgViewer(), mediaViewer(), pdfViewer(), textViewer(), codeViewer(), fallbackViewer()]
     .forEach(viewer => viewers.register(viewer));
 }

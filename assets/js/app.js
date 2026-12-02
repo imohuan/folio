@@ -234,7 +234,7 @@ const app = Vue.createApp({
       this.refreshSettingsSchema();
     });
     this.loadAvailablePlugins();
-    this.loadRecentMeta();
+    this.loadRecentMeta().then(() => this.resumeFolderFromQuery());
     this.$nextTick(() => {
       if (this.$refs.filterInput) this.$refs.filterInput.blur();
     });

@@ -16,17 +16,20 @@ export const pluginsMixin = {
         }));
       } catch (err) { this.pluginsFetched = false; console.warn('插件清单读取失败', err); }
     },
-    async loadPlugin(item) {
+    async loadPlugin(item, options) {
+      const opts = options || {};
       if (!item || item.loading) return;
-      this.availablePlugins = this.availablePlugins.map(p => Object.assign({}, p, { loading: p.id === item.id }));
-      item = this.availablePlugins.find(p => p.id === item.id) || item;
+      // Capture the id before replacing the array: after the map, `item` may be a stale object.
+      const pluginId = item.id;
+      this.availablePlugins = this.availablePlugins.map(p => Object.assign({}, p, { loading: p.id === pluginId }));
+      item = this.availablePlugins.find(p => p.id === pluginId) || item;
       try {
         const base = item.script ? new URL('.', item.script).href : location.href;
         for (const dep of item.before || []) await Folio.loadScript(new URL(dep, base).href);
         await Folio.loadScript(item.script);
-        if (!viewers.get(item.id)) throw new Error('脚本没有注册查看器：' + item.id);
-        if (!this.activeFile) this.notify('已载入查看器：' + item.name, 'ok');
-        this.availablePlugins = this.availablePlugins.filter(p => p.id !== item.id);
+        if (!viewers.get(pluginId)) throw new Error('脚本没有注册查看器：' + pluginId);
+        if (!opts.quiet) this.notify('已载入查看器：' + item.name, 'ok');
+        this.availablePlugins = this.availablePlugins.filter(p => p.id !== pluginId);
         this.viewerRevision++;
       } catch (err) {
         console.error(err);

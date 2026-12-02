@@ -18,6 +18,36 @@ export const SPECIAL_CODE = ['makefile', 'dockerfile', 'procfile', 'gemfile', 'r
 export const SPECIAL_TEXT = ['readme', 'license', 'licence', 'changelog', 'changes', 'authors', 'contributors', 'contributing', 'notice', 'copying', 'install', 'todo', 'version', 'security'];
 export const HEAVY_DIRS = ['node_modules', '.git', '.hg', '.svn', '.venv', 'venv', '__pycache__', '.next', '.nuxt', 'dist', 'build', 'target', 'vendor', '.cache', '.turbo'];
 
+/* Formats that are never text, even when the browser gives no MIME type.
+   Everything else gets a text preview by default. */
+export const BINARY_EXT = [
+  'zip', 'rar', '7z', 'gz', 'tgz', 'bz2', 'xz', 'zst', 'tar', 'iso', 'dmg', 'cab', 'lz', 'lzma',
+  'exe', 'dll', 'so', 'dylib', 'bin', 'class', 'jar', 'apk', 'aab', 'msi', 'deb', 'rpm', 'wasm',
+  'png', 'jpg', 'jpeg', 'gif', 'webp', 'avif', 'bmp', 'ico', 'tif', 'tiff', 'psd', 'ai', 'sketch',
+  'mp3', 'wav', 'ogg', 'flac', 'aac', 'm4a', 'opus', 'mp4', 'webm', 'mov', 'mkv', 'avi', 'wmv', 'flv',
+  'pdf', 'doc', 'docx', 'xls', 'xlsx', 'ppt', 'pptx', 'odt', 'ods', 'odp', 'rtf',
+  'ttf', 'otf', 'woff', 'woff2', 'eot', 'db', 'sqlite', 'sqlite3', 'parquet', 'feather', 'arrow',
+  'pyc', 'pyo', 'o', 'obj', 'lib', 'pdb', 'swf', 'crx', 'xpi'
+];
+
+export function isBinaryName(name) {
+  const clean = String(name || '').toLowerCase();
+  const ext = extOf(clean);
+  if (BINARY_EXT.includes(ext)) return true;
+  return /^~\$/.test(clean);
+}
+
+/* A MIME type means "this can be shown as text" unless it is a known binary family. */
+export function isProbablyText(mime) {
+  const value = String(mime || '').toLowerCase();
+  if (!value) return true;
+  if (/^text\//.test(value)) return true;
+  if (/(json|xml|javascript|ecmascript|x-sh|yaml|csv|sql|markdown|x-httpd-php|graphql|x-python|x-sql)/.test(value)) return true;
+  if (/^application\/(octet-stream)$/.test(value)) return true;
+  if (/^image\/svg/.test(value)) return true;
+  return !/^(image|audio|video|font)\//.test(value) && !/^application\/(pdf|zip|vnd\.|x-msdownload|x-shockwave)/.test(value);
+}
+
 export const LANG_MAP = {
   js: 'javascript', mjs: 'javascript', cjs: 'javascript', jsx: 'javascript',
   ts: 'typescript', tsx: 'typescript', vue: 'html', svelte: 'html',
@@ -200,6 +230,8 @@ export const viewers = {
   list() { return Array.from(registry.values()).sort((a, b) => b.priority - a.priority || collator.compare(a.name, b.name)); },
   matches(viewer, entry) {
     if (!viewer || !entry || entry.kind !== 'file') return false;
+    /* A known binary never falls through to text-oriented viewers. */
+    if (isBinaryName(entry.name) && ['code', 'text'].includes(viewer.id)) return false;
     if (typeof viewer.match === 'function') {
       try { if (viewer.match(entry)) return true; } catch (err) { /* ignore */ }
     }

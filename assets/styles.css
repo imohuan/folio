@@ -174,7 +174,9 @@ code, pre { font-family: var(--mono); }
   min-width: 0;
   flex-shrink: 0;
   transition: width .18s var(--ease);
-  overflow: hidden;
+  /* Popovers live inside this column; clipping would hide them. Text is
+     truncated by .truncate / .crumbs instead. */
+  overflow: visible;
 }
 /* Only the split (folder open) header draws the column divider. */
 .appbar--split .appbar__col { border-right: 1px solid var(--line); background: var(--paper); }
@@ -185,7 +187,8 @@ code, pre { font-family: var(--mono); }
   padding: 0 6px 0 12px;
   min-width: 0;
   flex: 1;
-  overflow: hidden;
+  /* Same reason: menus must be able to extend below the 42px bar. */
+  overflow: visible;
 }
 /* Welcome page has no top bar at all. */
 
@@ -497,10 +500,18 @@ code, pre { font-family: var(--mono); }
 .sidebar__empty { display: flex; flex-direction: column; align-items: center; gap: 7px; padding: 32px 12px; color: var(--faint); font-size: 11px; text-align: center; }
 .sidebar__empty .material-symbols-outlined { font-size: 22px; }
 
-.sidebar__foot { flex-shrink: 0; padding: 8px 10px 10px; border-top: 1px solid var(--line); }
+/* Column layout so the command rows can never collapse onto one line. */
+.sidebar__foot { flex-shrink: 0; display: flex; flex-direction: column; gap: 1px; padding: 8px 10px 10px; border-top: 1px solid var(--line); }
 .side-link { display: flex; align-items: center; gap: 8px; width: 100%; padding: 6px 7px; border-radius: 5px; font-size: 11.5px; color: var(--muted); }
 .side-link:hover { background: var(--surface-sunken); color: var(--ink); }
 .side-link .material-symbols-outlined { font-size: 15px; color: var(--faint); }
+/* Sidebar footer actions: search, plugins, theme, settings, more. */
+.side-actions { display: flex; align-items: center; gap: 0; padding: 2px 0 6px; }
+.side-actions__spacer { flex: 1; }
+.side-actions .icon-btn { width: 26px; height: 26px; }
+.side-actions .icon-btn .material-symbols-outlined { font-size: 17px; }
+/* The footer menu opens upward from the bottom-left corner. */
+.popmenu--left { left: 0; right: auto; top: auto; bottom: calc(100% + 6px); }
 .count-pill { font-family: var(--mono); font-size: 9px; padding: 2px 5px; border-radius: 20px; background: var(--surface-sunken); color: var(--faint); border: 1px solid var(--line); }
 .index-state { display: flex; align-items: center; gap: 6px; padding: 4px 7px 8px; font-size: 9.5px; color: var(--faint); }
 .index-state__dot { width: 5px; height: 5px; border-radius: 50%; background: var(--line-strong); flex-shrink: 0; }
@@ -572,6 +583,7 @@ code, pre { font-family: var(--mono); }
 
 /* Header right side: path first, tools pinned to the end. */
 .appbar__main > .crumbs { flex: 0 1 auto; gap: 0; }
+.appbar__main > .crumbs { min-width: 0; overflow: hidden; }
 .appbar__main > .viewer-tag { margin-left: 6px; }
 .appbar__main > .docmeta { margin-left: 6px; }
 .appbar__main .viewer-tools { display: flex; align-items: center; gap: 2px; flex-shrink: 0; }

@@ -1,4 +1,4 @@
-import { extOf, escapeHtml, shell, copyText, LANG_MAP, CODE_EXT, SPECIAL_CODE, PLAIN_EXT, SPECIAL_TEXT } from '../core.js';
+import { extOf, escapeHtml, shell, copyText, LANG_MAP, CODE_EXT, SPECIAL_CODE, PLAIN_EXT, SPECIAL_TEXT, isBinaryName, isProbablyText } from '../core.js';
 import { loadMonaco, monacoTheme } from './monaco.js';
 import { viewerSettings, FONT_CHOICES } from '../settings.js';
 
@@ -142,10 +142,16 @@ export function codeViewer() {
     id: 'code', name: '代码', icon: 'code',
     description: 'Monaco 编辑器：行号、缩略图、Ctrl/⌘ + 滚轮缩放',
     // Text files can be read here too, so they get a second choice in the viewer switcher.
+    /* Every text file opens here by default; the plain viewer is the second choice. */
     extensions: CODE_EXT.concat(PLAIN_EXT), priority: 60,
     match: entry => {
       const name = String(entry.name || '').toLowerCase();
-      return SPECIAL_CODE.includes(name) || SPECIAL_TEXT.includes(name) || name === 'makefile' || name === 'dockerfile';
+      if (isBinaryName(name)) return false;
+      if (SPECIAL_CODE.includes(name) || SPECIAL_TEXT.includes(name) || name === 'makefile' || name === 'dockerfile') return true;
+      const ext = extOf(name);
+      if (CODE_EXT.includes(ext) || PLAIN_EXT.includes(ext)) return true;
+      /* Unknown extension with no type information: still text, so Monaco handles it. */
+      return isProbablyText(entry.type);
     },
     fullscreen: true,
     mount: mountCode,
