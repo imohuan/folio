@@ -144,18 +144,19 @@
         <button v-if="activeFile" class="icon-btn" type="button" @click="downloadActive" title="下载原文件" aria-label="下载原文件">
           <span class="material-symbols-outlined">download</span>
         </button>
-        <button v-if="activeFile && outline.length" class="icon-btn" type="button" @click="tocOpen = !tocOpen"
-          :title="tocOpen ? '收起右侧目录' : '显示右侧目录'" :aria-label="tocOpen ? '收起右侧目录' : '显示右侧目录'"
-          :aria-pressed="tocOpen">
-          <span class="material-symbols-outlined">{{ tocOpen ? 'right_panel_close' : 'right_panel_open' }}</span>
-        </button>
-
-        <button class="btn btn--ink appbar__open" type="button" @click="pickFolder">
+        <!-- 打开文件夹已挪到左侧文件夹下拉里，这里先隐藏，保留代码便于恢复。 -->
+        <button v-if="false" class="btn btn--ink appbar__open" type="button" @click="pickFolder">
           <span class="material-symbols-outlined icon-16">drive_folder_upload</span>
           <span class="appbar__open-label">打开文件夹</span>
         </button>
         <button v-if="root" class="icon-btn" type="button" @click="sidebarOpen = !sidebarOpen" :title="sidebarOpen ? '收起文件目录' : '显示文件目录'" :aria-label="sidebarOpen ? '收起文件目录' : '显示文件目录'" :aria-pressed="sidebarOpen">
           <span class="material-symbols-outlined">side_navigation</span>
+        </button>
+        <!-- 右侧页面目录开关放在最右端，和它控制的面板同侧。 -->
+        <button v-if="activeFile && outline.length" class="icon-btn" type="button" @click="tocOpen = !tocOpen"
+          :title="tocOpen ? '收起右侧目录' : '显示右侧目录'" :aria-label="tocOpen ? '收起右侧目录' : '显示右侧目录'"
+          :aria-pressed="tocOpen">
+          <span class="material-symbols-outlined">{{ tocOpen ? 'right_panel_close' : 'right_panel_open' }}</span>
         </button>
       </div>
     </header>
@@ -450,7 +451,7 @@
               :aria-label="theme === 'dark' ? '切换到浅色' : '切换到深色'">
               <span class="material-symbols-outlined">{{ theme === 'dark' ? 'light_mode' : 'dark_mode' }}</span>
             </button>
-            <span class="welcome__version">v1.24</span>
+            <span class="welcome__version">v1.27</span>
           </span>
         </div>
 

@@ -17,11 +17,20 @@ export const SettingsPanel = {
       const owner = this.sections.find(item => item.id === group);
       return owner && owner.defaults ? owner.defaults[key] : current;
     },
-    set(group, key, value) { this.app.updateSetting(group, key, value); }
+    set(group, key, value) { this.app.updateSetting(group, key, value); },
+    /* Wheel scrolls the tab strip sideways; the scrollbar itself stays hidden. */
+    onNavWheel(event) {
+      const bar = event.currentTarget;
+      if (!bar || bar.scrollWidth <= bar.clientWidth) return;
+      const delta = Math.abs(event.deltaY) > Math.abs(event.deltaX) ? event.deltaY : event.deltaX;
+      if (!delta) return;
+      event.preventDefault();
+      bar.scrollLeft += delta;
+    }
   },
   template: `
     <div class="settings">
-      <nav class="settings__nav">
+      <nav class="settings__nav" @wheel="onNavWheel">
         <button v-for="item in sections" :key="item.id" type="button" class="settings__tab"
           :class="{ 'is-active': item.id === section.id }" @click="app.settingsSection = item.id"
           :aria-pressed="item.id === section.id">

@@ -295,11 +295,8 @@
         }
       }
 
-      ctx.action({
-        id: 'sqlite-download', label: '下载数据库', icon: 'download',
-        run: () => ctx.download()
-      });
-
+      /* No download action here: the app bar already has the single download
+         button for every file type, so a second one would be a duplicate. */
       return () => { try { if (db) db.close(); } catch (err) { /* ignore */ } root.remove(); };
     }
   });
