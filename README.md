@@ -2,7 +2,64 @@
 
 一个只在浏览器本地运行的文件夹文档浏览器。左侧是文件夹树，右侧是阅读区，支持 Markdown、代码、图片、SVG、视频、音频、PDF，查看器可以用一段脚本扩展。
 
+[![在线版](https://img.shields.io/badge/%E5%9C%A8%E7%BA%BF%E7%89%88-imohuan.github.io%2Ffolio-191813?style=flat-square)](https://imohuan.github.io/folio/)
+[![License](https://img.shields.io/badge/license-MIT-191813?style=flat-square)](LICENSE)
+
 纯静态：`index.html` 加一组 ES 模块，没有 `package.json`，没有构建步骤，可以直接部署到 GitHub Pages；也可安装为 PWA，离线复用缓存。
+
+**[打开在线版 →](https://imohuan.github.io/folio/)** · 示例文件夹：`https://imohuan.github.io/folio/?folder=demo`
+
+![Folio 首页](docs/screenshots/home.png)
+
+<details>
+<summary>更多界面预览</summary>
+
+**Markdown 阅读**：标题目录、滚动高亮、代码高亮与相对链接。
+
+![Markdown 阅读](docs/screenshots/markdown.png)
+
+**代码预览**：Monaco 编辑器，内置行号、缩略图，Ctrl/⌘ + 滚轮缩放。
+
+![代码预览](docs/screenshots/code.png)
+
+**图片预览**：适应窗口、滚轮缩放、拖拽平移、旋转与镜像。
+
+![图片预览](docs/screenshots/image.png)
+
+**图片放大**：以光标为中心缩放，放大后仍可拖动查看局部。
+
+![图片放大](docs/screenshots/image-zoom.png)
+
+**SVG 预览**：与图片共用缩放容器，可切回源码。
+
+![SVG 预览](docs/screenshots/svg.png)
+
+**PDF 预览**：PDF.js 逐页渲染，支持翻页、缩放与适应宽度。
+
+![PDF 预览](docs/screenshots/pdf.png)
+
+**CSV 表格**：示例插件，按需加载，支持复制为 CSV。
+
+![CSV 表格](docs/screenshots/csv.png)
+
+**SQLite 数据库**：点击才加载 sql.js，可浏览表结构并直接执行 SQL。
+
+![数据库预览](docs/screenshots/database.png)
+
+**Mermaid 图表**：`.mmd` 自动加载插件，与图片共用缩放容器。
+
+![Mermaid 图表](docs/screenshots/mermaid.png)
+
+**设置**：每个查看器（含插件）自己声明配置分组。
+
+![设置面板](docs/screenshots/settings.png)
+
+**深色模式**：整套界面跟随主题切换。
+
+![深色模式](docs/screenshots/dark.png)
+
+</details>
+
 
 ## 本地预览
 
@@ -23,6 +80,7 @@ python -m http.server 8080
 - **切换视图菜单**：只列出能打开当前文件的查看器（含已载入插件），下载按钮保留在标题行的独立图标上。
 - **设置**：顶栏 `tune` 图标打开设置面板，按查看器分组，每组由对应的查看器自己声明。Monaco（字体/字号/行高/加粗/行号/缩略图/换行/平滑滚动/连字）、Markdown 阅读字号、图片与 SVG（透明格、滚轮缩放）、视频与音频（自动播放/循环/预加载）是内建分组；插件注册时带上 `settings` 就会自动多出一组，例如 CSV 插件的表头吸附、隔行底色与数字对齐。配置只存本机 localStorage，不参与任何同步。
 - **最近文件夹**：句柄保存在 IndexedDB，保留最近 8 个历史文件夹。打开文件夹后，点击顶栏文件夹名可下拉切换、删除或打开新文件夹；欢迎页不放下拉，直接在拖放区下方列出历史文件夹，点一下即可续读。
+- **URL 可分享**：打开文件夹后地址栏变成 `?folder=<名称>`，文件路径放在 `#` 后面，例如 `?folder=demo#code%2Ftheme.js`。刷新会回到同一个文件夹和文件；换设备或清过浏览器数据时，需要从历史文件夹重新授权一次（浏览器不允许把目录句柄写进 URL）。
 - **后台索引**：仅为搜索与概览遍历，进度显示在侧栏底部；目录树本身保持懒加载。
 - **标签页**：打开过的文件排在标题栏下方，支持中键关闭与右键菜单。
 - **标签栏**：鼠标滚轮即横向滚动，不显示横向滚动条；标题行的弹出菜单始终覆盖在标签之上。
