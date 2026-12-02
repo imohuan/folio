@@ -17,6 +17,9 @@
 .welcome__top { display: flex; align-items: center; justify-content: space-between; padding-bottom: 26px; border-bottom: 1px solid var(--line); }
 .welcome__eyebrow { font-family: var(--mono); font-size: 9px; letter-spacing: .22em; color: var(--faint); }
 .welcome__version { font-family: var(--mono); font-size: 9px; letter-spacing: .1em; color: var(--faint); border: 1px solid var(--line); padding: 3px 7px; border-radius: 20px; }
+.welcome__top-right { display: flex; align-items: center; gap: 8px; }
+.welcome__theme { width: 26px; height: 26px; }
+.welcome__theme .material-symbols-outlined { font-size: 17px; }
 
 .welcome__hero { display: grid; grid-template-columns: 1.2fr .8fr; gap: 40px; align-items: center; padding: 58px 0 54px; min-height: 480px; }
 .welcome__copy { max-width: 620px; }
