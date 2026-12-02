@@ -1,0 +1,30 @@
+from playwright.sync_api import sync_playwright
+
+with sync_playwright() as p:
+    b = p.chromium.launch()
+    ctx = b.new_context(viewport={"width": 1440, "height": 940})
+    page = ctx.new_page()
+    errors = []
+    page.on("pageerror", lambda e: errors.append(str(e)[:160]))
+    page.on("console", lambda m: errors.append(m.text[:160]) if m.type == "error" else None)
+    page.goto("http://127.0.0.1:8317/", wait_until="networkidle")
+    page.get_by_role("button", name="浏览示例").click()
+    page.wait_for_selector(".markdown-body h1")
+    page.wait_for_timeout(700)
+    print("toc visible:", page.locator(".toc").count(), "toc toggle:", page.locator('button[aria-label*="右侧目录"]').count())
+    print("version:", page.locator(".welcome__version").count())
+    page.locator('button[aria-label="收起右侧目录"]').click()
+    page.wait_for_timeout(400)
+    print("after collapse toc:", page.locator(".toc").count(), "now label:", page.locator('button[aria-label*="右侧目录"]').get_attribute("aria-label"))
+    page.locator('button[aria-label="显示右侧目录"]').click()
+    page.wait_for_timeout(400)
+    print("restored toc:", page.locator(".toc").count())
+    page.screenshot(path="shots/toc-toggle.png")
+
+    page.evaluate("Folio.open('code/theme.js')")
+    page.wait_for_selector(".monaco-editor", timeout=20000)
+    page.wait_for_timeout(1200)
+    print("code header blocks:", page.locator(".code-head").count(), "toolbar copy:", page.locator('button[aria-label="复制全文"]').count())
+    page.screenshot(path="shots/code-clean.png")
+    print("errors:", errors[:5])
+    b.close()

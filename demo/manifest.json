@@ -1,0 +1,21 @@
+{
+  "name": "folio-sample",
+  "files": [
+    { "path": "README.md", "mtime": "2026-12-02T09:20:00+08:00" },
+    { "path": "docs/getting-started.md", "mtime": "2026-12-01T16:10:00+08:00" },
+    { "path": "docs/plugin-guide.md", "mtime": "2026-12-02T08:05:00+08:00" },
+    { "path": "docs/publishing.md", "mtime": "2026-11-29T11:40:00+08:00" },
+    { "path": "docs/folio-overview.pdf", "mtime": "2026-11-29T15:20:00+08:00" },
+    { "path": "code/theme.js", "mtime": "2026-11-30T14:22:00+08:00" },
+    { "path": "code/pipeline.py", "mtime": "2026-11-28T10:15:00+08:00" },
+    { "path": "code/sample.json", "mtime": "2026-11-28T10:18:00+08:00" },
+    { "path": "code/notes.txt", "mtime": "2026-11-27T19:02:00+08:00" },
+    { "path": "data/reading-list.csv", "mtime": "2026-12-01T09:30:00+08:00" },
+    { "path": "data/reading.db", "mtime": "2026-12-02T10:10:00+08:00" },
+    { "path": "data/flow.mmd", "mtime": "2026-12-01T09:35:00+08:00" },
+    { "path": "assets/diagram.svg", "mtime": "2026-11-26T15:48:00+08:00" },
+    { "path": "assets/cover.png", "mtime": "2026-11-26T15:40:00+08:00" },
+    { "path": "assets/ambient.mp3", "mtime": "2026-11-25T18:00:00+08:00" },
+    { "path": "assets/clip.webm", "mtime": "2026-11-25T18:12:00+08:00" }
+  ]
+}

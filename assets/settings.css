@@ -1,0 +1,176 @@
+/* Settings modal: grouped per viewer, local only. */
+.modal--settings { width: min(720px, 100%); }
+.settings { display: flex; flex-direction: column; min-height: 0; flex: 1; }
+.settings__nav { display: flex; gap: 2px; padding: 8px 12px; border-bottom: 1px solid var(--line); overflow-x: auto; flex-shrink: 0; scrollbar-width: none; }
+.settings__nav::-webkit-scrollbar { display: none; }
+.settings__tab { display: inline-flex; align-items: center; gap: 6px; padding: 6px 10px; border-radius: 6px; font-size: 11.5px; color: var(--muted); white-space: nowrap; flex-shrink: 0; }
+.settings__tab .material-symbols-outlined { font-size: 15px; color: var(--faint); }
+.settings__tab:hover { background: var(--surface-sunken); color: var(--ink); }
+.settings__tab.is-active { background: var(--surface-sunken); color: var(--ink); font-weight: 500; }
+.settings__tab.is-active .material-symbols-outlined { color: var(--ink); }
+.settings__body { padding: 6px 20px 16px; overflow-y: auto; min-height: 0; }
+.settings__row { display: flex; align-items: center; justify-content: space-between; gap: 20px; padding: 11px 0; border-bottom: 1px solid color-mix(in srgb, var(--line) 55%, transparent); }
+.settings__row:last-of-type { border-bottom: 0; }
+.settings__label { font-size: 12px; color: var(--ink-soft); }
+.settings__control { display: flex; align-items: center; justify-content: flex-end; gap: 10px; flex-shrink: 0; width: 240px; }
+.settings__control .kit-dropdown,
+.settings__control .kit-dropdown-base { display: block; width: 100%; }
+.folio-slider { display: flex; align-items: center; gap: 10px; width: 100%; }
+.folio-slider.is-disabled { opacity: .45; pointer-events: none; }
+.folio-slider__track { position: relative; flex: 1; min-width: 0; height: 18px; display: flex; align-items: center; }
+.folio-slider__track::before {
+  content: '';
+  position: absolute;
+  left: 0; right: 0; top: 50%;
+  height: 2px;
+  border-radius: 1px;
+  transform: translateY(-50%);
+  background: linear-gradient(to right, var(--ink) 0, var(--ink) var(--folio-pct), var(--line-strong) var(--folio-pct), var(--line-strong) 100%);
+  pointer-events: none;
+}
+.folio-slider__input {
+  appearance: none;
+  -webkit-appearance: none;
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  height: 18px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  outline: none;
+  background: transparent;
+  cursor: pointer;
+}
+.folio-slider__input::-webkit-slider-runnable-track { height: 2px; background: transparent; }
+.folio-slider__input::-webkit-slider-thumb {
+  appearance: none;
+  -webkit-appearance: none;
+  width: 10px;
+  height: 10px;
+  margin-top: -4px;
+  border: 2px solid var(--ink);
+  border-radius: 50%;
+  background: var(--surface-raised);
+  transition: transform .15s var(--ease);
+}
+.folio-slider__input:hover::-webkit-slider-thumb { transform: scale(1.18); }
+.folio-slider__input::-moz-range-track { height: 2px; background: transparent; }
+.folio-slider__input::-moz-range-thumb {
+  width: 10px;
+  height: 10px;
+  border: 2px solid var(--ink);
+  border-radius: 50%;
+  background: var(--surface-raised);
+}
+.folio-slider__box {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  flex-shrink: 0;
+  height: 26px;
+  padding: 0 7px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--surface-raised);
+  transition: border-color .15s var(--ease);
+}
+.folio-slider__box:hover { border-color: var(--line-strong); }
+.folio-slider__box:focus-within { border-color: var(--ink); }
+.folio-slider__number {
+  width: 34px;
+  padding: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  font-family: var(--mono);
+  font-size: 10.5px;
+  text-align: right;
+  color: var(--ink);
+}
+.folio-slider__unit { font-family: var(--mono); font-size: 9.5px; color: var(--faint); }
+/* Kit hardcodes a white thumb, which disappears on Folio's dark switch track. */
+.settings .kit-switch input:checked + .kit-switch__track::after { background: var(--surface); }
+/* Kit menus teleport to body, so they need to sit above the settings veil. */
+.kit-dropdown-menu { z-index: 200; }
+/* Select: Folio popover look, so it matches the "切换视图" menu. */
+.folio-select__trigger {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  height: 28px;
+  padding: 0 9px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--surface-raised);
+  color: var(--ink-soft);
+  font-size: 11.5px;
+  text-align: left;
+  transition: border-color .15s var(--ease), background .15s var(--ease);
+}
+.folio-select__trigger:hover { border-color: var(--line-strong); background: var(--surface); color: var(--ink); }
+.folio-select__trigger.is-open { border-color: var(--ink); color: var(--ink); }
+.folio-select__trigger:disabled { opacity: .45; cursor: not-allowed; }
+.folio-select__trigger > .material-symbols-outlined { font-size: 15px; color: var(--faint); }
+.folio-select__value { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.folio-select__arrow { transition: transform .16s var(--ease); }
+.folio-select__trigger.is-open .folio-select__arrow { transform: rotate(180deg); }
+
+/* The menu is teleported to body, so it can't rely on .settings tokens. */
+body > .kit-dropdown-menu:has(.folio-select__menu) {
+  padding: 5px;
+  min-width: 248px;
+  background: var(--surface-raised);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  box-shadow: var(--shadow-md);
+}
+.folio-select__label {
+  padding: 7px 9px 5px;
+  font-family: var(--mono);
+  font-size: 9px;
+  letter-spacing: .12em;
+  color: var(--faint);
+  text-transform: uppercase;
+}
+.folio-select__item {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  width: 100%;
+  padding: 8px 9px;
+  border-radius: 5px;
+  font-size: 12px;
+  color: var(--ink-soft);
+  text-align: left;
+}
+.folio-select__item + .folio-select__item { margin-top: 2px; }
+.folio-select__item:hover:not(:disabled) { background: var(--surface-sunken); color: var(--ink); }
+.folio-select__item.is-active { background: var(--surface-sunken); color: var(--ink); font-weight: 500; }
+.folio-select__item:disabled { opacity: .45; cursor: not-allowed; }
+.folio-select__icon { font-size: 15px; color: var(--faint); flex-shrink: 0; }
+.folio-select__item.is-active .folio-select__icon { color: var(--ink); }
+.folio-select__text { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.folio-select__check { font-size: 15px; color: var(--ink); flex-shrink: 0; }
+/* Map kit tokens onto Folio's palette so the components follow the app theme. */
+.settings {
+  --primary: var(--ink);
+  --on-primary: var(--accent-ink);
+  --secondary: var(--muted);
+  --on-surface: var(--ink);
+  --surface-container-lowest: var(--surface-raised);
+  --surface-container-low: var(--surface-sunken);
+  --surface-container: var(--surface-sunken);
+  --surface-container-high: var(--surface-sunken);
+  --surface-variant: var(--line-strong);
+  --outline: var(--line-strong);
+  --outline-variant: var(--line);
+  --font-mono: var(--mono);
+  --radius-md: 6px;
+}
+.settings__note { display: flex; align-items: center; gap: 6px; margin-top: 14px; font-size: 10px; color: var(--faint); }
+.settings__note .material-symbols-outlined { font-size: 13px; }
+.settings__foot { display: flex; justify-content: flex-end; gap: 8px; padding: 12px 20px; border-top: 1px solid var(--line); flex-shrink: 0; }
+/* Kit buttons are compact by default; match Folio's footer button size. */
+.settings__foot .kit-btn { height: 28px; padding: 0 12px; font-size: 11.5px; border-radius: 6px; }

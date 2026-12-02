@@ -1,0 +1,159 @@
+/* A reusable pan/zoom viewport. Any content (img, inline SVG, canvas) can live inside. */
+
+function el(tag, className) {
+  const node = document.createElement(tag);
+  if (className) node.className = className;
+  return node;
+}
+
+export function createZoomStage(options) {
+  const opts = Object.assign({ min: 0.05, max: 16, fitMax: 3, padding: 36, keyboard: true, wheelZoom: true }, options || {});
+  const stage = el('div', 'zoom-stage');
+  const content = el('div', 'zoom-content');
+  stage.appendChild(content);
+
+  let scale = 1, tx = 0, ty = 0, rotation = 0, mirrored = false;
+  let dragging = false, startX = 0, startY = 0, startTx = 0, startTy = 0;
+  let observer = null;
+
+  const apply = () => {
+    content.style.transform = 'translate(' + tx + 'px,' + ty + 'px) rotate(' + rotation + 'deg) scaleX(' + (mirrored ? -1 : 1) + ') scale(' + scale + ')';
+    stage.dispatchEvent(new CustomEvent('zoomchange', { detail: { scale, rotation, mirrored } }));
+  };
+
+  const measure = () => ({
+    width: Math.max(1, content.offsetWidth || 1),
+    height: Math.max(1, content.offsetHeight || 1)
+  });
+
+  const fit = () => {
+    const size = measure();
+    const w = Math.max(80, stage.clientWidth - opts.padding * 2);
+    const h = Math.max(80, stage.clientHeight - opts.padding * 2);
+    scale = Math.min(w / size.width, h / size.height);
+    if (!Number.isFinite(scale) || scale <= 0) scale = 1;
+    scale = Math.min(opts.fitMax, Math.max(opts.min, scale));
+    tx = 0; ty = 0; rotation = 0; mirrored = false;
+    apply();
+  };
+
+  const zoomAt = (next, clientX, clientY) => {
+    const bounded = Math.min(opts.max, Math.max(opts.min, next));
+    if (clientX == null) { scale = bounded; apply(); return; }
+    const rect = stage.getBoundingClientRect();
+    const px = clientX - rect.left - rect.width / 2;
+    const py = clientY - rect.top - rect.height / 2;
+    const ratio = bounded / scale;
+    tx = px - (px - tx) * ratio;
+    ty = py - (py - ty) * ratio;
+    scale = bounded;
+    apply();
+  };
+
+  const zoomIn = () => zoomAt(scale * 1.25);
+  const zoomOut = () => zoomAt(scale / 1.25);
+  const reset = () => { scale = 1; tx = 0; ty = 0; apply(); };
+  const rotate = () => { rotation = (rotation + 90) % 360; apply(); };
+  const flip = () => { mirrored = !mirrored; apply(); };
+
+  const onWheel = (event) => {
+    if (!opts.wheelZoom) return;
+    event.preventDefault();
+    const next = scale * (event.deltaY < 0 ? 1.12 : 0.89);
+    zoomAt(next, event.clientX, event.clientY);
+  };
+  const onDown = (event) => {
+    if (event.button !== 0) return;
+    dragging = true;
+    startX = event.clientX; startY = event.clientY;
+    startTx = tx; startTy = ty;
+    stage.classList.add('is-dragging');
+    if (stage.setPointerCapture) stage.setPointerCapture(event.pointerId);
+  };
+  const onMove = (event) => {
+    if (!dragging) return;
+    tx = startTx + event.clientX - startX;
+    ty = startTy + event.clientY - startY;
+    apply();
+  };
+  const onUp = () => { dragging = false; stage.classList.remove('is-dragging'); };
+  const onKey = (event) => {
+    if (event.target && /INPUT|TEXTAREA|SELECT/.test(event.target.tagName)) return;
+    const key = String(event.key || '').toLowerCase();
+    if (key === '+' || key === '=') { event.preventDefault(); zoomIn(); }
+    else if (key === '-') { event.preventDefault(); zoomOut(); }
+    else if (key === '0') { event.preventDefault(); reset(); }
+    else if (key === 'r') { event.preventDefault(); rotate(); }
+    else if (key === 'f') { event.preventDefault(); flip(); }
+  };
+
+  stage.addEventListener('wheel', onWheel, { passive: false });
+  stage.addEventListener('pointerdown', onDown);
+  stage.addEventListener('pointermove', onMove);
+  stage.addEventListener('pointerup', onUp);
+  stage.addEventListener('pointercancel', onUp);
+  stage.addEventListener('dblclick', fit);
+  if (opts.keyboard) document.addEventListener('keydown', onKey);
+
+  const setContent = (node) => {
+    content.innerHTML = '';
+    content.appendChild(node);
+  };
+  const setContentFit = (node) => {
+    setContent(node);
+    requestAnimationFrame(() => {
+      fit();
+      observer = window.ResizeObserver ? new ResizeObserver(() => { if (scale === 1) fit(); }) : null;
+      if (observer) observer.observe(stage);
+    });
+  };
+
+  const destroy = () => {
+    if (observer) observer.disconnect();
+    if (opts.keyboard) document.removeEventListener('keydown', onKey);
+    stage.removeEventListener('wheel', onWheel);
+    stage.removeEventListener('pointerdown', onDown);
+    stage.removeEventListener('pointermove', onMove);
+    stage.removeEventListener('pointerup', onUp);
+    stage.removeEventListener('pointercancel', onUp);
+    stage.removeEventListener('dblclick', fit);
+  };
+
+  return {
+    stage, content, fit, reset, zoomIn, zoomOut, zoomAt, rotate, flip, setContent, setContentFit, destroy,
+    get scale() { return scale; }
+  };
+}
+
+/* Toolbar with zoom controls. `extra` receives the button group for custom actions. */
+export function createZoomToolbar(api, options) {
+  const opts = options || {};
+  const toolbar = el('div', 'image-toolbar zoom-toolbar');
+  toolbar.setAttribute('data-viewer-tools', opts.id || 'zoom');
+  const label = el('span', 'image-toolbar__label');
+  label.textContent = Math.round(api.scale * 100) + '%';
+  const button = (icon, title, handler) => {
+    const node = el('button', 'icon-btn');
+    node.type = 'button';
+    node.title = title;
+    node.innerHTML = '<span class="material-symbols-outlined">' + icon + '</span>';
+    node.addEventListener('click', handler);
+    return node;
+  };
+  toolbar.append(
+    button('zoom_out', '缩小 (-)', api.zoomOut),
+    label,
+    button('zoom_in', '放大 (+)', api.zoomIn),
+    button('fit_screen', '适应窗口 (双击可视区)', api.fit),
+    button('center_focus_strong', '原始大小', () => { api.reset(); })
+  );
+  if (opts.rotate !== false) {
+    toolbar.append(button('rotate_right', '旋转 (R)', api.rotate));
+    toolbar.append(button('flip', '镜像 (F)', api.flip));
+  }
+  (opts.extra || []).forEach(node => toolbar.appendChild(node));
+  api.stage.addEventListener('zoomchange', (event) => {
+    label.textContent = Math.round(event.detail.scale * 100) + '%';
+  });
+  return toolbar;
+}

@@ -1,0 +1,26 @@
+from playwright.sync_api import sync_playwright
+
+with sync_playwright() as p:
+    browser = p.chromium.launch()
+    page = browser.new_page(viewport={"width": 390, "height": 844})
+    errors = []
+    page.on("pageerror", lambda e: errors.append(str(e)[:120]))
+    page.goto("http://127.0.0.1:8317/", wait_until="networkidle")
+    page.screenshot(path="shots/mobile-welcome.png", full_page=True)
+    print("body overflow:", page.evaluate("document.documentElement.scrollWidth - window.innerWidth"))
+    page.get_by_role("button", name="浏览示例").click()
+    page.wait_for_selector(".markdown-body h1")
+    page.wait_for_timeout(600)
+    print("sidebar open on mobile:", page.evaluate("Folio._vm.sidebarOpen"))
+    page.screenshot(path="shots/mobile-doc2.png")
+    page.locator(".sidebar-toggle").click()
+    page.wait_for_timeout(500)
+    page.screenshot(path="shots/mobile-tree2.png")
+    page.locator(".scrim").click(position={"x": 380, "y": 500})
+    page.wait_for_timeout(400)
+    print("sidebar after scrim:", page.evaluate("Folio._vm.sidebarOpen"))
+    page.locator(".brand").click()
+    page.wait_for_timeout(400)
+    page.screenshot(path="shots/mobile-overview2.png")
+    print("errors:", errors)
+    browser.close()

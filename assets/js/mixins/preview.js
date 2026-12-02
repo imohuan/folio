@@ -1,0 +1,343 @@
+import { viewers, normalizePath, dirnameOf, joinPath, copyText } from '../core.js';
+
+/* Document opening, viewer mounting, viewer context and preview toolbar actions. */
+export const previewMixin = {
+  methods: {
+    async openPath(path) {
+      const clean = normalizePath(path);
+      const entry = this.filesMap.get(clean);
+      if (entry) { this.openFile(entry); return; }
+      const indexed = this.findIndexedFile(clean);
+      if (indexed) { this.openFile(indexed); return; }
+      const node = this.findTreeNode(clean);
+      if (node && node.kind === 'file') { this.openFile(node); return; }
+      this.notify('找不到这个文件：' + path, 'error');
+    },
+
+    async ensureFileBlob(file) {
+      if (file.file || file.blob || !file.handle) return true;
+      try {
+        const handle = file.handle;
+        let permission = 'granted';
+        if (handle.queryPermission) permission = await handle.queryPermission({ mode: 'read' });
+        if (permission !== 'granted' && handle.requestPermission) permission = await handle.requestPermission({ mode: 'read' });
+        if (permission !== 'granted') return false;
+        const loaded = await handle.getFile();
+        file.file = loaded;
+        file.size = loaded.size;
+        file.lastModified = loaded.lastModified;
+        file.type = loaded.type;
+        return true;
+      } catch (err) {
+        console.warn(err);
+        this.notify('读取文件失败：' + (err.message || err), 'error');
+        return false;
+      }
+    },
+
+    async openFile(file, options) {
+      const opts = options || {};
+      if (!file || file.kind !== 'file') return;
+      if (!(await this.ensureFileBlob(file))) return;
+      if (this.activeFile && this.activeFile.path === file.path && !opts.silentHash) {
+        if (window.innerWidth <= 860) this.sidebarOpen = false;
+        return;
+      }
+      this.activeFile = file;
+      this.activePath = file.path;
+      this.rememberTab(file);
+      if (window.innerWidth <= 860) this.sidebarOpen = false;
+      if (!this.filesMap.has(file.path) && this.root) await this.revealIndexedInTree(file);
+      this.expandAncestors(file.path);
+      this.currentViewerId = '';
+      this.destroyViewer();
+      document.title = file.name + ' · ' + (this.root ? this.root.name : 'Folio');
+      if (!opts.silentHash) {
+        try { history.replaceState(null, '', '#' + encodeURIComponent(file.path)); } catch (err) { /* ignore */ }
+      }
+      await this.$nextTick();
+      await this.mountViewer(file);
+    },
+
+    openAsText() {
+      const textViewer = viewers.get('text');
+      if (this.activeFile && textViewer) this.forceViewer(textViewer);
+    },
+
+    forceViewer(viewer) {
+      this.viewerMenuOpen = false;
+      if (!viewer) return;
+      this.currentViewerId = viewer.id;
+      this.destroyViewer();
+      this.$nextTick(() => this.mountViewer(this.activeFile));
+    },
+
+    remountForTheme() {
+      if (!this.activeFile || this.viewerLoading) return;
+      const viewer = viewers.get(this.currentViewerId);
+      if (!viewer || !viewer.rerenderOnTheme) return;
+      this.destroyViewer();
+      this.$nextTick(() => this.mountViewer(this.activeFile));
+    },
+
+    async mountViewer(file) {
+      if (!file) return;
+      const token = ++this.mountToken;
+      const viewer = this.currentViewerId ? viewers.get(this.currentViewerId) : viewers.pick(file);
+      if (!viewer) { this.viewerError = '没有可用的查看器'; return; }
+      this.currentViewerId = viewer.id;
+      this.currentViewerTheme = this.theme;
+      this.viewerLoading = true;
+      this.previewFullscreen = !!viewer.fullscreen;
+      this.viewerError = '';
+      this.outline = [];
+      this.viewerActions = [];
+      this.readProgress = 0;
+      this.activeHeading = '';
+      if (this.$refs.previewScroll) this.$refs.previewScroll.scrollTop = 0;
+      const host = this.$refs.viewerHost;
+      if (!host) { this.viewerLoading = false; return; }
+      host.innerHTML = '';
+      const ctx = this.createContext(file, token);
+      this.currentCtx = ctx;
+      try {
+        const cleanup = await viewer.mount(host, ctx, { fullscreen: !!viewer.fullscreen });
+        if (token !== this.mountToken) {
+          if (typeof cleanup === 'function') { try { cleanup(); } catch (err) { /* ignore */ } }
+          return;
+        }
+        this.cleanupFn = typeof cleanup === 'function' ? cleanup : null;
+        if (viewer.id === 'fallback') this.tryLazyPlugins(file);
+        // Settings may have font/option changes that the viewer reads on mount.
+        this.viewerMountedAt = Date.now();
+        this.readProgress = 0;
+        this.adoptViewerTools(host);
+        this.viewerLoading = false;
+      } catch (err) {
+        if (token !== this.mountToken) return;
+        console.error(err);
+        this.viewerLoading = false;
+        this.viewerError = err && err.message ? err.message : String(err);
+        ctx.dispose();
+      }
+    },
+
+    async tryLazyPlugins(file) {
+      // A database (or other heavy format) only pays for its viewer once opened.
+      if (!this.pluginsFetched) await this.loadAvailablePlugins();
+      if (!file || !this.availablePlugins.length) return;
+      const ext = file.name.split('.').pop().toLowerCase();
+      const plugin = this.availablePlugins.find(item => (item.extensions || []).includes(ext));
+      if (!plugin) return;
+      const loading = this.currentViewerId;
+      this.notify('正在为 .' + ext + ' 载入查看器…', 'info');
+      await this.loadPlugin(plugin);
+      if (this.currentViewerId !== loading) return;
+      const candidate = viewers.pick(file);
+      if (candidate && candidate.id !== 'fallback') this.forceViewer(candidate);
+    },
+
+    /* Lift a viewer's own toolbar into the document title row, so the stage keeps its height. */
+    adoptViewerTools(host) {
+      const slot = this.$refs.viewerTools;
+      if (!slot) return;
+      const tools = host.querySelector('[data-viewer-tools]');
+      slot.innerHTML = '';
+      if (tools) {
+        slot.appendChild(tools);
+        this.viewerToolsCount = 1;
+      } else {
+        this.viewerToolsCount = 0;
+      }
+    },
+
+    createContext(file, token) {
+      const self = this;
+      const dir = dirnameOf(file.path);
+      const scope = { disposed: false, urls: [], cleanups: [], actions: [], outline: [], truncated: false, actionSeq: 0 };
+      const alive = () => token === self.mountToken && !scope.disposed;
+      const revokeAll = () => { scope.urls.forEach(url => URL.revokeObjectURL(url)); scope.urls = []; };
+      const getBlob = async () => {
+        if (file.file) return file.file;
+        if (file.blob) return file.blob;
+        if (file.handle) {
+          const loaded = await file.handle.getFile();
+          file.file = loaded;
+          return loaded;
+        }
+        throw new Error('文件内容不可用');
+      };
+      const resolvePath = (href) => {
+        const clean = String(href || '').split('#')[0].split('?')[0];
+        if (!clean || /^(https?:|data:|blob:|mailto:)/i.test(clean)) return null;
+        if (clean.startsWith('/')) return normalizePath(clean);
+        return joinPath(dir, clean);
+      };
+
+      const ctx = {
+        file, path: file.path, root: self.root,
+        get theme() { return document.documentElement.getAttribute('data-theme') || 'light'; },
+        get truncated() { return scope.truncated; },
+        get signal() { return null; },
+        notify: (message, type) => { if (alive()) self.notify(message, type); },
+        blob: getBlob,
+        async text(options) {
+          const maxBytes = Number((options || {}).maxBytes) || 3 * 1024 * 1024;
+          const blob = await getBlob();
+          let out = await blob.slice(0, maxBytes).text();
+          if (blob.size > maxBytes) {
+            const lastNl = out.lastIndexOf('\n');
+            if (lastNl > maxBytes * 0.6) out = out.slice(0, lastNl);
+          }
+          if (alive()) scope.truncated = blob.size > maxBytes;
+          return out;
+        },
+        async url() {
+          const url = URL.createObjectURL(await getBlob());
+          scope.urls.push(url);
+          return url;
+        },
+        async asset(href) {
+          const clean = String(href || '').trim();
+          if (/^(https?:|data:|blob:)/i.test(clean)) return clean;
+          const path = resolvePath(clean);
+          const entry = path && (self.filesMap.get(path) || self.findIndexedFile(path));
+          if (!entry) return null;
+          if (!entry.file && entry.handle) entry.file = await entry.handle.getFile();
+          const blob = entry.file || entry.blob;
+          if (!blob) return null;
+          const url = URL.createObjectURL(blob);
+          scope.urls.push(url);
+          return url;
+        },
+        linkPath(href) {
+          const path = resolvePath(href);
+          if (!path) return null;
+          return (self.filesMap.has(path) || self.findIndexedFile(path)) ? path : null;
+        },
+        open: (path) => { if (alive()) self.openPath(path); },
+        openAsText: () => { if (alive()) self.openAsText(); },
+        plugins: () => { if (alive()) self.openPlugins(); },
+        download: () => { if (alive()) self.downloadActive(); },
+        scrollTo: (id) => { if (alive()) self.scrollToHeading(id); },
+        setOutline: (items) => { if (alive()) self.outline = items || []; },
+        action: (action) => {
+          if (!alive() || !action) return;
+          scope.actions.push(Object.assign({ id: 'action-' + (++scope.actionSeq) }, action));
+          self.viewerActions = scope.actions.slice();
+        },
+        clearActions: () => { scope.actions = []; self.viewerActions = []; },
+        onCleanup: (fn) => { if (typeof fn === 'function') scope.cleanups.push(fn); },
+        source: () => {
+          if (!alive() || !self.activeFile) return;
+          if (viewers.get('code')) { self.currentViewerId = 'code'; self.destroyViewer(); self.$nextTick(() => self.mountViewer(self.activeFile)); }
+        },
+        dispose: () => {
+          if (scope.disposed) return;
+          scope.disposed = true;
+          scope.cleanups.forEach(fn => { try { fn(); } catch (err) { /* ignore */ } });
+          revokeAll();
+        }
+      };
+      return ctx;
+    },
+
+    destroyViewer() {
+      this.mountToken++;
+      if (this.cleanupFn) { try { this.cleanupFn(); } catch (err) { console.warn(err); } this.cleanupFn = null; }
+      if (this.currentCtx) { try { this.currentCtx.dispose(); } catch (err) { /* ignore */ } this.currentCtx = null; }
+      this.viewerActions = [];
+      this.outline = [];
+      this.viewerError = '';
+      this.viewerLoading = false;
+      this.viewerToolsCount = 0;
+      if (this.$refs.viewerTools) this.$refs.viewerTools.innerHTML = '';
+      if (this.$refs.viewerHost) this.$refs.viewerHost.innerHTML = '';
+    },
+
+    onViewersChanged() {
+      if (!this.activeFile || this.activeViewer.id !== 'fallback') return;
+      const next = viewers.pick(this.activeFile);
+      if (next && next.id !== 'fallback') {
+        this.currentViewerId = '';
+        this.destroyViewer();
+        this.$nextTick(() => this.mountViewer(this.activeFile));
+      }
+    },
+
+    runViewerAction(action) {
+      try {
+        const result = action.run && action.run();
+        if (result && result.catch) result.catch(err => this.notify(err.message || '操作失败', 'error'));
+      } catch (err) { this.notify(err.message || '操作失败', 'error'); }
+    },
+
+    async downloadActive() {
+      if (!this.activeFile) return;
+      await this.downloadPath(this.activeFile.path);
+    },
+
+    async downloadPath(path) {
+      const entry = this.filesMap.get(path) || this.findIndexedFile(path);
+      if (!entry) { this.notify('找不到这个文件', 'error'); return; }
+      try {
+        if (!(await this.ensureFileBlob(entry))) return;
+        const blob = entry.file || entry.blob;
+        if (!blob) return;
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement('a');
+        link.href = url; link.download = entry.name;
+        document.body.appendChild(link); link.click(); link.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 4000);
+      } catch (err) { this.notify('下载失败：' + err.message, 'error'); }
+    },
+
+    async copyPath() {
+      if (!this.activeFile) return;
+      try { await copyText(this.activeFile.path); this.notify('已复制相对路径', 'ok'); }
+      catch (err) { this.notify('复制失败', 'error'); }
+    },
+
+    async copyTextValue(value) {
+      try { await copyText(String(value)); this.notify('已复制', 'ok'); }
+      catch (err) { this.notify('复制失败', 'error'); }
+    },
+
+    scrollToHeading(id) {
+      const host = this.$refs.viewerHost;
+      if (!host) return;
+      const target = host.querySelector('[id="' + (window.CSS && CSS.escape ? CSS.escape(id) : id) + '"]');
+      if (target) target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    },
+
+    onScroll(event) {
+      const el = event.target;
+      const max = el.scrollHeight - el.clientHeight;
+      this.readProgress = max > 0 ? Math.min(100, Math.max(0, el.scrollTop / max * 100)) : 0;
+      if (!this.outline.length) return;
+      const host = this.$refs.viewerHost;
+      if (!host) return;
+      let current = '';
+      this.outline.forEach((item) => {
+        const node = host.querySelector('[id="' + (window.CSS && CSS.escape ? CSS.escape(item.id) : item.id) + '"]');
+        if (node && node.getBoundingClientRect().top < 120) current = item.id;
+      });
+      if (current) this.activeHeading = current;
+    },
+
+    showOverview() {
+      this.recentMenuOpen = false;
+      this.destroyViewer();
+      this.activeFile = null;
+      this.activePath = '';
+      this.outline = [];
+      this.currentViewerId = '';
+      this.readProgress = 0;
+      this.previewFullscreen = false;
+      document.title = (this.root ? this.root.name + ' · ' : '') + 'Folio';
+      try { history.replaceState(null, '', location.pathname + location.search); } catch (err) { /* ignore */ }
+    },
+    goHome() { if (this.root) this.showOverview(); },
+    openFirstMarkdown() { if (this.firstMarkdown) this.openFile(this.firstMarkdown); }
+  }
+};

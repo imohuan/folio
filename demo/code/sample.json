@@ -1,0 +1,11 @@
+{
+  "name": "folio-demo",
+  "version": "1.0.0",
+  "private": true,
+  "viewers": ["markdown", "code", "image", "svg", "media", "pdf"],
+  "settings": {
+    "theme": "light",
+    "sidebarWidth": 286,
+    "skipHeavy": true
+  }
+}

@@ -1,0 +1,136 @@
+/* Theme, toasts, command palette, keyboard shortcuts, sidebar resizing. */
+import { escapeHtml, extOf, iconForName } from '../core.js';
+
+export const uiMixin = {
+  methods: {
+    fileIcon(file) { return iconForName(file.name, false); },
+    fileKind(file) { return String(file.kind || ''); },
+    formatDate(value) {
+      if (!value) return '—';
+      const date = new Date(value);
+      const sameYear = date.getFullYear() === new Date().getFullYear();
+      return new Intl.DateTimeFormat('zh-CN', sameYear ? { month: '2-digit', day: '2-digit' } : { year: 'numeric', month: '2-digit', day: '2-digit' }).format(date);
+    },
+    fileRow(file, query) {
+      return {
+        key: 'file:' + file.path, kind: 'file', icon: iconForName(file.name, false),
+        title: file.name, subtitle: file.path, ext: extOf(file.name),
+        html: query ? this.highlightName(file.name, query) : escapeHtml(file.name),
+        run: () => this.openFile(file)
+      };
+    },
+    highlightName(name, query) {
+      const q = String(query || '').trim();
+      if (!q) return escapeHtml(name);
+      const idx = name.toLowerCase().indexOf(q.toLowerCase());
+      if (idx < 0) return escapeHtml(name);
+      return escapeHtml(name.slice(0, idx)) + '<mark>' + escapeHtml(name.slice(idx, idx + q.length)) + '</mark>' + escapeHtml(name.slice(idx + q.length));
+    },
+    notify(message, type) {
+      const id = ++this.toastSeq;
+      const icons = { ok: 'check_circle', success: 'check_circle', error: 'error', warn: 'warning', info: 'info' };
+      this.toasts.push({ id, message, type: type || 'info', icon: icons[type] || 'info' });
+      setTimeout(() => { this.toasts = this.toasts.filter(t => t.id !== id); }, type === 'error' ? 4200 : 2600);
+    },
+    applyTheme(value) {
+      document.documentElement.setAttribute('data-theme', value);
+      const light = document.getElementById('hljs-light');
+      const dark = document.getElementById('hljs-dark');
+      if (light) light.disabled = value === 'dark';
+      if (dark) dark.disabled = value !== 'dark';
+      const meta = document.querySelector('meta[name="theme-color"]');
+      if (meta) meta.setAttribute('content', value === 'dark' ? '#141412' : '#f6f4ef');
+    },
+    toggleTheme() {
+      this.theme = this.theme === 'dark' ? 'light' : 'dark';
+      localStorage.setItem('folio.theme', this.theme);
+    },
+    toggleMenu() { this.menuOpen = !this.menuOpen; this.viewerMenuOpen = false; },
+    toggleViewerMenu() { this.viewerMenuOpen = !this.viewerMenuOpen; this.menuOpen = false; },
+    closeMenus() { this.menuOpen = false; this.viewerMenuOpen = false; this.recentMenuOpen = false; },
+    openPalette() {
+      this.menuOpen = false;
+      this.paletteOpen = true;
+      this.paletteQuery = '';
+      this.paletteIndex = 0;
+      this.$nextTick(() => { if (this.$refs.paletteInput) this.$refs.paletteInput.focus(); });
+    },
+    movePalette(delta) {
+      if (!this.paletteRows.length) return;
+      this.paletteIndex = (this.paletteIndex + delta + this.paletteRows.length) % this.paletteRows.length;
+      this.$nextTick(() => {
+        const list = document.querySelectorAll('.palette__row');
+        if (list[this.paletteIndex]) list[this.paletteIndex].scrollIntoView({ block: 'nearest' });
+      });
+    },
+    runPaletteRow(row) {
+      this.paletteOpen = false;
+      if (row && typeof row.run === 'function') row.run();
+    },
+    runPalette() { this.runPaletteRow(this.paletteRows[this.paletteIndex]); },
+    openPlugins() {
+      this.menuOpen = false;
+      this.pluginsOpen = true;
+      if (!this.pluginsFetched) this.loadAvailablePlugins();
+    },
+    openShortcuts() { this.menuOpen = false; this.shortcutsOpen = true; },
+    toggleToc() {
+      if (!this.outline.length) { this.notify('这个文件没有可用的标题目录', 'info'); return; }
+      this.tocOpen = !this.tocOpen;
+      this.menuOpen = false;
+    },
+    toggleHidden() {
+      this.showHidden = !this.showHidden;
+      localStorage.setItem('folio.showHidden', String(this.showHidden));
+      this.menuOpen = false;
+      if (this.dirHandle) this.reloadFolder();
+    },
+    onWindowResize() { if (window.innerWidth > 860) this.sidebarOpen = true; },
+    startResize(event) {
+      event.preventDefault();
+      const startX = event.clientX;
+      const startWidth = this.sidebarWidth;
+      this.resizing = true;
+      const move = (ev) => { this.sidebarWidth = Math.max(220, Math.min(480, startWidth + ev.clientX - startX)); };
+      const up = () => {
+        this.resizing = false;
+        localStorage.setItem('folio.sidebarWidth', String(this.sidebarWidth));
+        window.removeEventListener('pointermove', move);
+        window.removeEventListener('pointerup', up);
+        window.removeEventListener('pointercancel', up);
+      };
+      window.addEventListener('pointermove', move);
+      window.addEventListener('pointerup', up);
+      window.addEventListener('pointercancel', up);
+    },
+    resetSidebarWidth() { this.sidebarWidth = 286; localStorage.setItem('folio.sidebarWidth', '286'); },
+    onGlobalKeydown(event) {
+      const tag = (event.target && event.target.tagName) || '';
+      const typing = /INPUT|TEXTAREA|SELECT/.test(tag) || (event.target && event.target.isContentEditable);
+      const meta = this.isMac ? event.metaKey : event.ctrlKey;
+      const key = String(event.key || '').toLowerCase();
+      if (meta && key === 'k') { event.preventDefault(); this.openPalette(); return; }
+      if (meta && key === 'b') { event.preventDefault(); this.sidebarOpen = !this.sidebarOpen; return; }
+      if (meta && key === 'o') { event.preventDefault(); this.pickFolder(); return; }
+      if (event.key === 'Escape') {
+        this.menuOpen = false; this.viewerMenuOpen = false; this.paletteOpen = false;
+        this.pluginsOpen = false; this.shortcutsOpen = false; this.dragActive = false;
+        this.tabMenu = null;
+        return;
+      }
+      if (meta && (key === 'w' || key === 'W')) {
+        if (this.activeFile) { event.preventDefault(); this.closeTab(this.activeFile.path); }
+        return;
+      }
+      if (typing) return;
+      if (event.key === '/' && !event.metaKey && !event.ctrlKey) {
+        event.preventDefault();
+        if (this.sidebarOpen && this.$refs.filterInput) this.$refs.filterInput.focus();
+        return;
+      }
+      if (key === '?') { event.preventDefault(); this.openShortcuts(); return; }
+      if (key === 't') { this.toggleToc(); return; }
+      if (event.shiftKey && key === 'd') { this.toggleTheme(); return; }
+    }
+  }
+};

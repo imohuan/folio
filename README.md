@@ -1,0 +1,138 @@
+# Folio
+
+一个只在浏览器本地运行的文件夹文档浏览器。左侧是文件夹树，右侧是阅读区，支持 Markdown、代码、图片、SVG、视频、音频、PDF，查看器可以用一段脚本扩展。
+
+纯静态：`index.html` 加一组 ES 模块，没有 `package.json`，没有构建步骤，可以直接部署到 GitHub Pages；也可安装为 PWA，离线复用缓存。
+
+## 本地预览
+
+目录读取需要安全上下文，请用静态服务器打开：
+
+```bash
+cd folio
+python -m http.server 8080
+```
+
+打开 <http://localhost:8080>，点「打开文件夹」，或点「浏览示例」查看内置书架。
+
+示例书架覆盖 Markdown、代码、图片、SVG、视频、音频、PDF、CSV、SQLite 数据库与 Mermaid 图，由 `demo/manifest.json` 列出。
+
+## 功能
+
+- **文件树**：展开时才读取该层目录；文件夹优先、自然排序；支持筛选、隐藏文件开关、侧栏宽度拖动。
+- **切换视图菜单**：只列出能打开当前文件的查看器（含已载入插件），下载按钮保留在标题行的独立图标上。
+- **设置**：顶栏 `tune` 图标打开设置面板，按查看器分组——Monaco（字体/字号/行高/加粗/行号/缩略图/换行/平滑滚动/连字）、Markdown 阅读字号、图片与 SVG（透明格、滚轮缩放）、视频与音频（自动播放/循环/预加载）。配置只存本机 localStorage，不参与任何同步。
+- **最近文件夹**：句柄保存在 IndexedDB，保留最近 8 个历史文件夹。打开文件夹后，点击顶栏文件夹名可下拉切换、删除或打开新文件夹；欢迎页不放下拉，直接在拖放区下方列出历史文件夹，点一下即可续读。
+- **后台索引**：仅为搜索与概览遍历，进度显示在侧栏底部；目录树本身保持懒加载。
+- **标签页**：打开过的文件排在标题栏下方，支持中键关闭与右键菜单。
+- **标签栏**：鼠标滚轮即横向滚动，不显示横向滚动条；标题行的弹出菜单始终覆盖在标签之上。
+- **紧凑标题行**：路径、查看器、大小、查看器工具栏都在同一行；图片的尺寸信息浮动在底部，不占版面。
+- **数据库**：表切换与示例查询使用自绘下拉；下方可直接执行 SQL（`Ctrl/⌘ + Enter`），结果表格可复制为 CSV。
+- **统一缩放容器**：图片、SVG 与 Mermaid 共用 `zoom-stage`（滚轮缩放、拖拽平移、旋转、镜像、适应窗口），并且这些查看器都铺满右侧、不产生外层滚动条。插件通过 `window.FolioZoomStage` 复用同一实现。
+- **统一信息条**：所有查看器底部元信息使用 `info-chip` 组件，样式一致。
+- **Markdown**：标题目录、滚动高亮、阅读进度、代码高亮与复制、相对路径图片与链接。
+- **代码 / 文本**：Monaco Editor 作为默认预览（内置行号、缩略图、`Ctrl/⌘ + 滚轮` 缩放）；「切换视图」里还能回到纯文本查看器。
+- **图片 / SVG**：滚轮以光标为中心缩放、拖拽平移、旋转、镜像、适应窗口；SVG 内联渲染并可切源码。
+- **视频 / 音频**：视频铺满预览区，原生播放器显示时长、分辨率。
+- **PDF**：PDF.js 逐页渲染，支持翻页、缩放与适应宽度。
+- **其他**：未知格式可用文本预览、下载或将来自装插件；`Ctrl/⌘ + K` 搜索、`/` 筛选、`T` 目录、`Shift + D` 换主题。
+
+## 查看器插件
+
+所有预览共用一个注册接口，内建查看器与插件走同一条路。新查看器就是一段 JS：
+
+> 完整的开发指南（字段、上下文 API、缩放容器、懒加载、调试与检查清单）见 **[docs/plugin-development.md](docs/plugin-development.md)**。
+
+```js
+Folio.viewers.register({
+  id: 'plain',
+  name: '纯文本',
+  icon: 'subject',
+  extensions: ['txt', 'log'],
+  priority: 70,
+  async mount(el, ctx) {
+    const text = await ctx.text();
+    const pre = document.createElement('pre');
+    pre.textContent = text;
+    el.appendChild(pre);
+    return () => pre.remove();
+  }
+});
+```
+
+在页面里引入脚本即可生效，也可以在「查看器与插件」面板粘贴 URL 动态载入。仓库自带两个示例：
+
+- [`plugins/csv-viewer.js`](plugins/csv-viewer.js) — CSV / TSV 表格
+- [`plugins/mermaid-viewer.js`](plugins/mermaid-viewer.js) — Mermaid 流程图（按需载入 CDN）
+
+也可以用 `Folio.registerViewer()`，或在脚本里直接调用全局别名 `registerFolioViewer()`。插件面板中的清单脚本路径相对于 `plugins.json`；`Folio.loadScript()` 的路径相对于当前页面。
+
+`plugins/db-viewer.js` 演示懒加载：打开 `.db` / `.sqlite` 时才请求 sql.js 与 WASM，先列加载表，点表查看数据、复制为 CSV，也可以直接写 SQL 查询（`Ctrl/⌘ + Enter` 运行）。
+
+### 注册字段
+
+| 字段 | 说明 |
+| --- | --- |
+| `id` | 唯一标识，必填 |
+| `name` / `icon` / `description` | 在视图切换与插件列表中显示 |
+| `extensions` | 扩展名数组，不带点 |
+| `mimes` | 可选的 MIME 前缀匹配 |
+| `priority` | 数字越大越优先，内建查看器 50–100 |
+| `match(entry)` | 自定义匹配，返回布尔值 |
+| `mount(el, ctx)` | 渲染并返回清理函数 |
+
+### 上下文
+
+| 方法 | 作用 |
+| --- | --- |
+| `ctx.text({ maxBytes })` | 读取文本，超过上限会截断并标记 `ctx.truncated` |
+| `ctx.blob()` / `ctx.url()` | 原始 Blob / 自动回收的 Object URL |
+| `ctx.asset(href)` | 解析 Markdown 或插件里的相对资源 |
+| `ctx.linkPath(href)` | 把相对链接解析成文件树内的路径 |
+| `ctx.open(path)` | 打开另一个文件 |
+| `ctx.action({ label, icon, run })` | 在顶部工具栏加按钮 |
+| `ctx.setOutline(items)` | 填充右侧目录 |
+| `ctx.notify(message, type)` | 弹出提示 |
+| `ctx.onCleanup(fn)` | 注册清理逻辑 |
+
+切换文件时 Folio 会调用清理函数并撤销全部 Object URL，插件只需管理自己的 DOM 与监听器。
+
+## 发布到 GitHub Pages
+
+1. 把本目录推到 GitHub 仓库的 `main` 分支。
+2. 仓库 **Settings → Pages → Source** 选择 **GitHub Actions**。
+3. 自带的 [`.github/workflows/pages.yml`](.github/workflows/pages.yml) 会在每次 push 后部署。
+
+所有资源使用相对路径，部署在 `https://<用户名>.github.io/<仓库名>/` 这类子路径下也能工作。
+
+## 浏览器支持
+
+Chrome / Edge 90+ 支持目录选择器与拖放目录。Firefox / Safari 会退回文件选择，单文件预览仍可用。所有解析在本地完成，不上传任何内容。
+
+PWA 缓存采用「联网优先、离线回退」：服务器可访问时总是读取最新代码，断网后仍能打开已缓存的界面。更新后若页面仍是旧版，硬刷新一次（Ctrl/⌘ + Shift + R）即可。
+
+## 目录
+
+```text
+folio/
+├── index.html
+├── assets/
+│   ├── styles.css        # 设计系统与阅读区域
+│   ├── pages.css         # 欢迎页、浮层与响应式
+│   ├── js/
+│   │   ├── core.js       # 常量、工具、查看器注册表、IndexedDB
+│   │   ├── app.js        # 组装：状态 + computed + mixins
+│   │   ├── mixins/       # folders / preview / tabs / plugins / ui
+│   │   ├── components/   # file-node 目录树节点
+│   │   └── viewers/      # markdown / code / image / svg / media / pdf / text
+│   └── pwa.js
+├── plugins/              # 可选查看器插件（csv / mermaid / db）
+├── demo/                 # 示例书架（manifest 驱动）
+├── scripts/              # 示例资源、测试探针
+├── sw.js                 # PWA 缓存
+└── manifest.webmanifest  # 安装信息与图标
+```
+
+## License
+
+MIT © imohuan

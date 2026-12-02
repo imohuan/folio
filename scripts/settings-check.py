@@ -1,0 +1,38 @@
+from playwright.sync_api import sync_playwright
+
+with sync_playwright() as p:
+    b = p.chromium.launch()
+    page = b.new_page(viewport={"width": 1440, "height": 940})
+    errors = []
+    page.on("pageerror", lambda e: errors.append(str(e)[:180]))
+    page.on("console", lambda m: errors.append(m.text[:180]) if m.type == "error" else None)
+    page.goto("http://127.0.0.1:8317/?v=330", wait_until="networkidle")
+    page.get_by_role("button", name="浏览示例").click()
+    page.wait_for_selector(".markdown-body h1")
+    page.locator('button[aria-label="设置"]').click()
+    page.wait_for_selector(".settings")
+    tabs = page.locator(".settings__tab").all_inner_texts()
+    print("tabs:", [t.replace(chr(10), ' ').strip() for t in tabs])
+    print("editor rows:", page.locator(".settings__row").count())
+    page.screenshot(path="shots/settings-editor.png")
+
+    page.locator(".settings__tab").nth(2).click()
+    page.wait_for_timeout(400)
+    print("image rows:", page.locator(".settings__row").count())
+    print("image body:", page.locator(".settings__body").inner_text().replace(chr(10), ' | ')[:160])
+    page.screenshot(path="shots/settings-image.png")
+    page.locator(".settings__tab").nth(0).click()
+    page.wait_for_timeout(400)
+    rows = page.locator(".settings__row").all_inner_texts()
+    print("editor items:", [r.replace(chr(10), ' ').strip() for r in rows])
+    # change font size and confirm it persists on reload
+    page.locator(".settings__range").first.evaluate("el => { el.value = 18; el.dispatchEvent(new Event('input', { bubbles: true })); }")
+    page.wait_for_timeout(400)
+    stored = page.evaluate("JSON.parse(localStorage.getItem('folio.settings.v2')).editor.fontSize")
+    print("stored fontSize:", stored)
+    page.reload()
+    page.wait_for_load_state("networkidle")
+    page.wait_for_timeout(800)
+    print("after reload:", page.evaluate("Folio._vm.settings.editor.fontSize"))
+    print("errors:", errors[:4])
+    b.close()

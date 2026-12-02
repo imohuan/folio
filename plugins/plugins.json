@@ -1,0 +1,27 @@
+[
+  {
+    "id": "csv",
+    "name": "CSV 表格",
+    "icon": "table_chart",
+    "description": "把 .csv / .tsv 渲染成可滚动的表格，数字右对齐",
+    "extensions": ["csv", "tsv"],
+    "script": "csv-viewer.js"
+  },
+  {
+    "id": "mermaid",
+    "name": "Mermaid 流程图",
+    "icon": "account_tree",
+    "description": "按需载入 Mermaid，把 .mmd 渲染成流程图",
+    "extensions": ["mmd", "mermaid"],
+    "script": "mermaid-viewer.js"
+  },
+  {
+    "id": "database",
+    "name": "数据库（SQLite）",
+    "icon": "database",
+    "description": "点击才加载 sql.js，查看表结构与数据",
+    "extensions": ["db", "sqlite", "sqlite3", "db3"],
+    "script": "db-viewer.js",
+    "before": ["db-menu.js"]
+  }
+]

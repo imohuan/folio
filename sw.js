@@ -1,0 +1,85 @@
+/* Folio service worker — network first so edits show immediately; cache is offline fallback. */
+
+const VERSION = 'folio-v1.13.0';
+const SHELL = [
+  './',
+  './index.html',
+  './manifest.webmanifest',
+  './assets/styles.css',
+  './assets/pages.css',
+  './assets/settings.css',
+  './assets/favicon.svg',
+  './assets/js/app.js',
+  './assets/js/core.js',
+  './assets/js/components/file-node.js',
+  './assets/js/components/folder-menu.js',
+  './assets/js/components/info-chip.js',
+  './assets/js/mixins/folders.js',
+  './assets/js/mixins/preview.js',
+  './assets/js/mixins/tabs.js',
+  './assets/js/mixins/plugins.js',
+  './assets/js/mixins/ui.js',
+  './assets/js/mixins/settings.js',
+  './assets/js/components/settings-panel.js',
+  './assets/js/components/folio-select.js',
+  './assets/js/components/folio-slider.js',
+  './assets/js/settings.js',
+  './assets/js/viewers/index.js',
+  './assets/js/viewers/zoom-stage.js',
+  './assets/js/viewers/markdown.js',
+  './assets/js/viewers/code.js',
+  './assets/js/viewers/monaco.js',
+  './assets/js/viewers/image.js',
+  './assets/js/viewers/svg.js',
+  './assets/js/viewers/media.js',
+  './assets/js/viewers/pdf.js',
+  './assets/js/viewers/text.js',
+  './assets/js/viewers/fallback.js',
+  './plugins/csv-viewer.js',
+  './plugins/mermaid-viewer.js',
+  './plugins/db-viewer.js',
+  './plugins/db-menu.js',
+  './plugins/plugins.json'
+];
+
+self.addEventListener('install', (event) => {
+  event.waitUntil(
+    caches.open(VERSION)
+      .then((cache) => Promise.allSettled(SHELL.map((url) => cache.add(url))))
+      .then(() => self.skipWaiting())
+  );
+});
+
+self.addEventListener('activate', (event) => {
+  event.waitUntil(
+    caches.keys()
+      .then((keys) => Promise.all(keys.filter((key) => key !== VERSION).map((key) => caches.delete(key))))
+      .then(() => self.clients.claim())
+  );
+});
+
+self.addEventListener('fetch', (event) => {
+  const request = event.request;
+  if (request.method !== 'GET') return;
+  const url = new URL(request.url);
+  if (url.origin !== location.origin) {
+    // Libraries come from CDNs: keep a copy so offline reading still works.
+    event.respondWith(networkFirst(request));
+    return;
+  }
+  // Same-origin app files must never show a stale build while the server is reachable.
+  event.respondWith(networkFirst(request));
+});
+
+async function networkFirst(request) {
+  const cache = await caches.open(VERSION);
+  try {
+    const response = await fetch(request, { cache: 'no-cache' });
+    if (response && response.ok) cache.put(request, response.clone());
+    return response;
+  } catch (err) {
+    const cached = await cache.match(request);
+    if (cached) return cached;
+    throw err;
+  }
+}
