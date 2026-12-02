@@ -1,12 +1,12 @@
 import { formatSize, shell, IMAGE_EXT } from '../core.js';
 import { createZoomStage, createZoomToolbar } from './zoom-stage.js';
 import { attachInfoChip, setInfoChip } from '../components/info-chip.js';
-import { loadSettings } from '../settings.js';
+import { viewerSettings } from '../settings.js';
 
 export function mountImage(el, ctx, options) {
   return ctx.url().then((url) => {
     const root = shell('image-viewer');
-    const imageCfg = loadSettings().image || {};
+    const imageCfg = viewerSettings('image') || {};
     const view = createZoomStage({ max: 16, wheelZoom: imageCfg.wheelZoom !== false });
     view.stage.classList.add('image-stage');
     view.stage.classList.toggle('hide-checker', imageCfg.checker === false);
@@ -57,6 +57,14 @@ export function imageViewer() {
   return {
     id: 'image', name: '图片', icon: 'image',
     description: 'PNG / JPG / GIF / WebP / AVIF / HEIC，滚轮缩放与拖拽平移',
-    extensions: IMAGE_EXT, priority: 90, fullscreen: true, mount: mountImage
+    extensions: IMAGE_EXT, priority: 90, fullscreen: true, mount: mountImage,
+    settings: {
+      title: '图片 / SVG', icon: 'image', order: 30,
+      defaults: { checker: true, wheelZoom: true },
+      fields: [
+        { key: 'checker', label: '显示透明背景格', type: 'switch' },
+        { key: 'wheelZoom', label: '滚轮直接缩放', type: 'switch' }
+      ]
+    }
   };
 }

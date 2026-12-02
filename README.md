@@ -21,7 +21,7 @@ python -m http.server 8080
 
 - **文件树**：展开时才读取该层目录；文件夹优先、自然排序；支持筛选、隐藏文件开关、侧栏宽度拖动。
 - **切换视图菜单**：只列出能打开当前文件的查看器（含已载入插件），下载按钮保留在标题行的独立图标上。
-- **设置**：顶栏 `tune` 图标打开设置面板，按查看器分组——Monaco（字体/字号/行高/加粗/行号/缩略图/换行/平滑滚动/连字）、Markdown 阅读字号、图片与 SVG（透明格、滚轮缩放）、视频与音频（自动播放/循环/预加载）。配置只存本机 localStorage，不参与任何同步。
+- **设置**：顶栏 `tune` 图标打开设置面板，按查看器分组，每组由对应的查看器自己声明。Monaco（字体/字号/行高/加粗/行号/缩略图/换行/平滑滚动/连字）、Markdown 阅读字号、图片与 SVG（透明格、滚轮缩放）、视频与音频（自动播放/循环/预加载）是内建分组；插件注册时带上 `settings` 就会自动多出一组，例如 CSV 插件的表头吸附、隔行底色与数字对齐。配置只存本机 localStorage，不参与任何同步。
 - **最近文件夹**：句柄保存在 IndexedDB，保留最近 8 个历史文件夹。打开文件夹后，点击顶栏文件夹名可下拉切换、删除或打开新文件夹；欢迎页不放下拉，直接在拖放区下方列出历史文件夹，点一下即可续读。
 - **后台索引**：仅为搜索与概览遍历，进度显示在侧栏底部；目录树本身保持懒加载。
 - **标签页**：打开过的文件排在标题栏下方，支持中键关闭与右键菜单。
@@ -60,6 +60,28 @@ Folio.viewers.register({
 });
 ```
 
+查看器自己的配置也写在注册参数里，设置面板会自动收进对应分组：
+
+```js
+Folio.viewers.register({
+  id: 'gallery',
+  name: '图册',
+  extensions: ['gallery'],
+  settings: {
+    title: '图册', icon: 'photo_library', order: 60,
+    defaults: { columns: 3, captions: true },
+    fields: [
+      { key: 'columns', label: '每行列数', type: 'range', min: 1, max: 8, step: 1 },
+      { key: 'captions', label: '显示文件名', type: 'switch' }
+    ]
+  },
+  async mount(el, ctx) {
+    const cfg = FolioSettings.viewerSettings('gallery');
+    /* ... */
+  }
+});
+```
+
 在页面里引入脚本即可生效，也可以在「查看器与插件」面板粘贴 URL 动态载入。仓库自带两个示例：
 
 - [`plugins/csv-viewer.js`](plugins/csv-viewer.js) — CSV / TSV 表格
@@ -80,6 +102,7 @@ Folio.viewers.register({
 | `priority` | 数字越大越优先，内建查看器 50–100 |
 | `match(entry)` | 自定义匹配，返回布尔值 |
 | `mount(el, ctx)` | 渲染并返回清理函数 |
+| `settings` | 声明自己的设置分组（标题、默认值、字段），面板自动收录 |
 
 ### 上下文
 

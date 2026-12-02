@@ -30,6 +30,18 @@
     return lines.map(line => splitRow(line, delimiter));
   }
 
+  const CSV_SETTINGS = {
+    title: 'CSV 表格',
+    icon: 'table_chart',
+    order: 60,
+    defaults: { stickyHeader: true, zebra: false, numberAlign: true },
+    fields: [
+      { key: 'stickyHeader', label: '表头固定在顶部', type: 'switch' },
+      { key: 'zebra', label: '隔行底色', type: 'switch' },
+      { key: 'numberAlign', label: '数字右对齐', type: 'switch' }
+    ]
+  };
+
   Folio.viewers.register({
     id: 'csv',
     name: 'CSV 表格',
@@ -39,7 +51,10 @@
     priority: 78,
     plugin: true,
     fullscreen: true,
+    /* The settings panel reads this; the plugin owns its own options. */
+    settings: CSV_SETTINGS,
     async mount(el, ctx) {
+      const cfg = (FolioSettings.viewerSettings && FolioSettings.viewerSettings('csv')) || {};
       const text = await ctx.text({ maxBytes: 8 * 1024 * 1024 });
       const delimiter = ctx.path.toLowerCase().endsWith('.tsv') ? '\t' : ',';
       const rows = parseTable(text, delimiter);
@@ -67,8 +82,9 @@
 
       const scroller = document.createElement('div');
       scroller.className = 'data-table-wrap';
+      scroller.classList.toggle('is-sticky-off', cfg.stickyHeader === false);
       const table = document.createElement('table');
-      table.className = 'data-table';
+      table.className = 'data-table' + (cfg.zebra ? ' is-zebra' : '');
       const thead = document.createElement('thead');
       const headRow = document.createElement('tr');
       header.forEach((cell) => {
@@ -84,7 +100,7 @@
           const td = document.createElement('td');
           const value = row[index] == null ? '' : row[index];
           td.textContent = value;
-          if (value !== '' && !isNaN(Number(value))) td.className = 'is-num';
+          if (cfg.numberAlign !== false && value !== '' && !isNaN(Number(value))) td.className = 'is-num';
           tr.appendChild(td);
         });
         tbody.appendChild(tr);

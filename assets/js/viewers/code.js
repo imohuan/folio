@@ -1,12 +1,12 @@
 import { extOf, escapeHtml, shell, copyText, LANG_MAP, CODE_EXT, SPECIAL_CODE, PLAIN_EXT, SPECIAL_TEXT } from '../core.js';
 import { loadMonaco, monacoTheme } from './monaco.js';
-import { loadSettings } from '../settings.js';
+import { viewerSettings, FONT_CHOICES } from '../settings.js';
 
 let liveEditor = null;
 
 /* Read local (non-synced) editor preferences from the settings store. */
 function editorOptions() {
-  const cfg = loadSettings().editor;
+  const cfg = viewerSettings('editor');
   return {
     fontFamily: cfg.fontFamily,
     fontSize: cfg.fontSize,
@@ -148,7 +148,32 @@ export function codeViewer() {
       return SPECIAL_CODE.includes(name) || SPECIAL_TEXT.includes(name) || name === 'makefile' || name === 'dockerfile';
     },
     fullscreen: true,
-    mount: mountCode
+    mount: mountCode,
+    settings: {
+      title: '代码 / 文本（Monaco）', icon: 'code', order: 10,
+      defaults: {
+        fontFamily: FONT_CHOICES[0].value,
+        fontSize: 13,
+        lineHeight: 22,
+        fontWeight: 'normal',
+        lineNumbers: true,
+        minimap: true,
+        wordWrap: false,
+        smoothScrolling: true,
+        ligatures: false
+      },
+      fields: [
+        { key: 'fontFamily', label: '字体', type: 'select', pickLabel: '编辑器的等宽字体', pickIcon: 'font_download', options: FONT_CHOICES },
+        { key: 'fontSize', label: '字号', type: 'range', min: 9, max: 28, step: 1, unit: 'px' },
+        { key: 'lineHeight', label: '行高', type: 'range', min: 14, max: 48, step: 1, unit: 'px' },
+        { key: 'fontWeight', label: '加粗', type: 'select', pickLabel: '文字粗细', pickIcon: 'format_bold', options: [{ label: '常规', value: 'normal', icon: 'format_align_left' }, { label: '加粗', value: 'bold', icon: 'format_bold' }] },
+        { key: 'lineNumbers', label: '显示行号', type: 'switch' },
+        { key: 'minimap', label: '显示缩略图（minimap）', type: 'switch' },
+        { key: 'wordWrap', label: '自动换行', type: 'switch' },
+        { key: 'smoothScrolling', label: '平滑滚动', type: 'switch' },
+        { key: 'ligatures', label: '连字（ligatures）', type: 'switch' }
+      ]
+    }
   };
 }
 

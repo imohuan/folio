@@ -122,6 +122,7 @@ Folio 负责其余的事：读文件、给内容区域、处理切换视图、�
 | `plugin` | boolean | | 标为插件，界面上显示「· 插件」 |
 | `fullscreen` | boolean | | 铺满整个右侧预览区，不套阅读栏宽度 |
 | `rerenderOnTheme` | boolean | | 深浅色切换时重新挂载（适合需要重绘的图表） |
+| `settings` | object | | 声明自己的设置分组，见第 6 节。不写就没有设置项 |
 
 匹配顺序：先看 `match()`，再看扩展名，最后看 MIME。`match()` 抛错会被忽略，不影响其他查看器。
 
@@ -185,7 +186,82 @@ Folio.viewers.register({
 
 ---
 
-## 6. 生命周期
+## 6. 插件自己的配置项
+
+配置项由插件自己声明，写在同一份插件脚本里，不要改 `settings.js`。设置面板会自动多出一个分组，并按 `order` 排序。
+
+```js
+Folio.viewers.register({
+  id: 'my-gallery',
+  name: '图册',
+  icon: 'photo_library',
+  extensions: ['gallery'],
+  priority: 80,
+
+  // ① 声明分组：标题、图标、排序、默认值
+  settings: {
+    title: '图册',
+    icon: 'photo_library',
+    order: 60,
+    defaults: { columns: 3, gaps: 12, captions: true, theme: 'grid' },
+    // ② 声明字段：面板据此渲染控件
+    fields: [
+      { key: 'columns', label: '每行列数', type: 'range', min: 1, max: 8, step: 1 },
+      { key: 'gaps', label: '间距', type: 'range', min: 0, max: 40, step: 2, unit: 'px' },
+      { key: 'captions', label: '显示文件名', type: 'switch' },
+      { key: 'theme', label: '排列方式', type: 'select', pickLabel: '图册布局', pickIcon: 'grid_view',
+        options: [{ label: '网格', value: 'grid', icon: 'grid_view' }, { label: '瀑布流', value: 'masonry', icon: 'view_agenda' }] }
+    ]
+  },
+
+  async mount(el, ctx) {
+    // ③ 读取自己的配置
+    const cfg = FolioSettings.viewerSettings('my-gallery');
+    el.style.setProperty('--gallery-cols', cfg.columns);
+    // ...
+  }
+});
+```
+
+字段类型：
+
+| `type` | 控件 | 需要的属性 |
+| --- | --- | --- |
+| `switch` | 开关 | 无 |
+| `range` | 滑块 + 可输入数值 | `min`、`max`、`step`，可选 `unit` |
+| `select` | 下拉 | `options: [{ label, value, icon? }]`，可选 `pickLabel`、`pickIcon` |
+
+相关约定：
+
+- `settings.id` 不用写，Folio 会自动用查看器的 `id`，保证分组和数据一一对应。
+- 面板里改值会写进 `localStorage`（键 `folio.settings.v3`），只存本机。
+- 值的合法性由 Folio 兜底：`range` 超出范围会被夹到 `min`/`max`，`select` 不在选项里会回退到默认值。
+- 存储中缺失的字段自动补上 `defaults`，所以新增字段不需要写迁移代码。
+- 修改后默认会重新挂载当前查看器，新值立刻生效。不想重绘的，可以在注册时加 `rerenderOnSettings: false` 自己处理。
+
+读取配置有两种方式，任选其一：
+
+```js
+// 只读自己这一组
+const cfg = FolioSettings.viewerSettings('my-gallery');
+
+// 读全部（一般不需要）
+const all = FolioSettings.load();
+```
+
+也可以用 ES 模块的方式导入，效果相同：
+
+```js
+import { viewerSettings } from './assets/js/settings.js';
+```
+
+如果插件是普通 `<script>` 加载的（推荐），用全局的 `FolioSettings` 就行，它一定在插件执行前就绪。
+
+> 注意：`settings` 写在 `Folio.viewers.register()` 的参数里，由 Folio 在注册时转交给设置系统。它不依赖清单文件，也不依赖 `index.html`，插件是自包含的。
+
+---
+
+## 7. 生命周期
 
 ```text
 打开文件
@@ -214,7 +290,7 @@ Folio 会自动做这些事，插件不用管：
 
 ---
 
-## 7. 铺满预览区
+## 8. 铺满预览区
 
 注册时加 `fullscreen: true`，Folio 会把阅读栏的宽度限制去掉，`el` 直接占满右侧。图片、视频、PDF、CSV、数据库都是这么做的。
 
@@ -222,7 +298,7 @@ Folio 会自动做这些事，插件不用管：
 
 ---
 
-## 8. 缩放与平移
+## 9. 缩放与平移
 
 图片、SVG、Mermaid 共用同一个缩放容器。插件可以直接复用，不用自己写手势逻辑：
 
@@ -281,7 +357,7 @@ Folio.viewers.register({
 
 ---
 
-## 9. 底部信息条
+## 10. 底部信息条
 
 所有查看器底部那块浮动信息用同一个组件，插件也可以直接用：
 
@@ -305,7 +381,7 @@ FolioInfoChip.setInfoChip(info, [
 
 ---
 
-## 10. 懒加载重型依赖
+## 11. 懒加载重型依赖
 
 插件本身已经按需加载了，但如果内部还要拉一个几 MB 的解析库（sql.js、Mermaid、SheetJS），请继续往下懒：只有 `mount` 真正被调用时才去请求。
 
@@ -335,7 +411,7 @@ function ensureLib() {
 
 ---
 
-## 11. 加工具栏按钮
+## 12. 加工具栏按钮
 
 ```js
 ctx.action({
@@ -354,7 +430,7 @@ ctx.action({
 
 ---
 
-## 12. 右侧目录
+## 13. 右侧目录
 
 适合长文档、大纲类内容：
 
@@ -375,7 +451,7 @@ ctx.scrollTo('chapter-1');
 
 ---
 
-## 13. 样式约定
+## 14. 样式约定
 
 插件不需要打包 CSS，用 Folio 已有的变量即可自动跟随深浅色：
 
@@ -401,7 +477,7 @@ ctx.scrollTo('chapter-1');
 
 ---
 
-## 14. 调试
+## 15. 调试
 
 1. 打开浏览器控制台，插件脚本报错会直接打印出来。
 2. 在控制台执行 `Folio.listViewers()`，确认插件已注册、`extensions` 读对了。
@@ -411,7 +487,7 @@ ctx.scrollTo('chapter-1');
 
 ---
 
-## 15. 发布与版本
+## 16. 发布与版本
 
 插件是纯静态文件，跟着站点一起发布即可：
 
@@ -424,7 +500,7 @@ ctx.scrollTo('chapter-1');
 
 ---
 
-## 16. 完整示例：JSON 树查看器
+## 17. 完整示例：JSON 树查看器
 
 这个例子覆盖了匹配、渲染、工具栏按钮和清理逻辑，可以直接放进 `plugins/json-tree-viewer.js`：
 
@@ -508,11 +584,12 @@ ctx.scrollTo('chapter-1');
 
 ---
 
-## 17. 检查清单
+## 18. 检查清单
 
 提交插件前，快速过一遍：
 
 - [ ] `id` 唯一，和 `plugins.json` 里的 `id` 一致；
+- [ ] 自己的选项写进了 `settings`，没有去改 `settings.js`；
 - [ ] `extensions` 不带点，包含所有想支持的别名（例如 `yaml` 和 `yml`）；
 - [ ] `mount` 里没有直接拼接未经转义的文件内容；
 - [ ] 返回了清理函数，定时器、事件监听、第三方实例都清理了；

@@ -804,6 +804,9 @@ table.data-table th { position: sticky; top: 0; background: var(--surface-sunken
 table.data-table td { padding: 7px 12px; border-bottom: 1px solid var(--line); border-right: 1px solid var(--line); color: var(--ink-soft); white-space: nowrap; }
 table.data-table tr:hover td { background: var(--surface-sunken); }
 table.data-table td.is-num { font-family: var(--mono); text-align: right; color: var(--muted); }
+/* Options a plugin can toggle from its own settings group. */
+.data-table-wrap.is-sticky-off table.data-table th { position: static; }
+table.data-table.is-zebra tbody tr:nth-child(even) td { background: color-mix(in srgb, var(--surface-sunken) 60%, transparent); }
 
 /* ---------------- generic text viewer ---------------- */
 

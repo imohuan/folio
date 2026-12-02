@@ -1,6 +1,6 @@
 import { extOf, escapeHtml, formatSize, shell, VIDEO_EXT, AUDIO_EXT } from '../core.js';
 import { attachInfoChip, setInfoChip } from '../components/info-chip.js';
-import { loadSettings } from '../settings.js';
+import { viewerSettings } from '../settings.js';
 
 export async function mountMedia(el, ctx) {
   const ext = extOf(ctx.file.name);
@@ -29,7 +29,7 @@ export async function mountMedia(el, ctx) {
   }
 
   const media = document.createElement(isVideo ? 'video' : 'audio');
-  const mediaCfg = loadSettings().media || {};
+  const mediaCfg = viewerSettings('media') || {};
   media.src = url;
   media.controls = true;
   media.preload = mediaCfg.preload || 'metadata';
@@ -88,6 +88,15 @@ export function mediaViewer() {
   return {
     id: 'media', name: '视频 / 音频', icon: 'movie',
     description: '原生播放器，铺满预览区，显示时长与分辨率',
-    extensions: VIDEO_EXT.concat(AUDIO_EXT), priority: 84, fullscreen: true, mount: mountMedia
+    extensions: VIDEO_EXT.concat(AUDIO_EXT), priority: 84, fullscreen: true, mount: mountMedia,
+    settings: {
+      title: '视频 / 音频', icon: 'movie', order: 40,
+      defaults: { autoplay: false, loop: false, preload: 'metadata' },
+      fields: [
+        { key: 'autoplay', label: '打开后自动播放', type: 'switch' },
+        { key: 'loop', label: '循环播放', type: 'switch' },
+        { key: 'preload', label: '预加载', type: 'select', pickLabel: '媒体的预加载方式', pickIcon: 'download', options: [{ label: '元数据', value: 'metadata', icon: 'data_usage' }, { label: '自动', value: 'auto', icon: 'bolt' }, { label: '不预加载', value: 'none', icon: 'block' }] }
+      ]
+    }
   };
 }

@@ -16,8 +16,20 @@ import { pluginsMixin } from './mixins/plugins.js';
 import { uiMixin } from './mixins/ui.js';
 import { settingsMixin } from './mixins/settings.js';
 import { loadSettings, applySettings } from './settings.js';
+import * as SettingsModule from './settings.js';
 import { registerServiceWorker } from './pwa.js';
 
+// Exposed before viewers register, so plugins can declare their own settings group.
+const FolioSettingsApi = {
+  register: SettingsModule.registerSettingsSection,
+  sections: SettingsModule.settingsSections,
+  section: SettingsModule.settingsSection,
+  defaults: SettingsModule.defaultSettings,
+  load: SettingsModule.loadSettings,
+  viewer: SettingsModule.viewerSettings,
+  viewerSettings: SettingsModule.viewerSettings
+};
+window.FolioSettings = FolioSettingsApi;
 registerBuiltins();
 
 const app = Vue.createApp({
@@ -216,7 +228,11 @@ const app = Vue.createApp({
     if (window.innerWidth <= 860) this.sidebarOpen = false;
     Folio._notify = (message, type) => this.notify(message, type);
     Folio._open = (path) => this.openPath(path);
-    this.viewerUnsubscribe = viewers.onChange(() => { this.viewerRevision++; this.onViewersChanged(); });
+    this.viewerUnsubscribe = viewers.onChange(() => {
+      this.viewerRevision++;
+      this.onViewersChanged();
+      this.refreshSettingsSchema();
+    });
     this.loadAvailablePlugins();
     this.loadRecentMeta();
     this.$nextTick(() => {

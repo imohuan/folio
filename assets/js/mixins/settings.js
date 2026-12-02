@@ -1,9 +1,13 @@
-import { loadSettings, saveSettings, defaultSettings, applySettings, FONT_CHOICES, SETTINGS_SCHEMA } from '../settings.js';
+import { settingsSections, settingsSection, saveSettings, defaultSettings, applySettings, FONT_CHOICES } from '../settings.js';
 
 /* Per-viewer settings panel. Every group maps to one viewer or to the shared reader. */
 export const settingsMixin = {
   data() {
-    return { settingsOpen: false, fontChoices: FONT_CHOICES, settingsSchema: SETTINGS_SCHEMA, settingsSection: 'editor' };
+    return { settingsOpen: false, fontChoices: FONT_CHOICES, settingsVersion: 0, settingsSection: 'editor' };
+  },
+  computed: {
+    /* Recomputed when a viewer (or a late-loaded plugin) registers its section. */
+    settingsSchema() { void this.settingsVersion; return settingsSections(); }
   },
   methods: {
     openSettings(section) {
@@ -15,10 +19,17 @@ export const settingsMixin = {
     },
     guessSettingsSection() {
       const id = this.activeViewer && this.activeViewer.id;
-      if (id === 'markdown') return 'reader';
+      if (id === 'markdown') return 'markdown';
       if (id === 'media') return 'media';
       if (id === 'image' || id === 'svg') return 'image';
       return 'editor';
+    },
+    /* Called when the viewer registry changes, so plugin sections appear immediately. */
+    refreshSettingsSchema() {
+      const list = settingsSections();
+      if (!list.length) return;
+      if (!settingsSection(this.settingsSection)) this.settingsSection = list[0].id;
+      this.settingsVersion++;
     },
     closeSettings() { this.settingsOpen = false; },
     settingValue(group, key) {
@@ -33,9 +44,13 @@ export const settingsMixin = {
       saveSettings(next);
       applySettings(next);
       if (group === 'editor') this.reapplyEditorSettings();
-      if (group === 'reader') this.refreshReaderFont();
+      if (group === 'markdown') this.refreshReaderFont();
       if (group === 'image') this.refreshImageOptions();
       if (group === 'media') this.refreshMediaOptions();
+      /* Any other viewer that declares its own section re-renders with the new values. */
+      if (this.activeViewer && this.activeViewer.id === group && !['editor', 'markdown', 'image', 'media'].includes(group)) {
+        this.refreshActiveViewer();
+      }
     },
     resetSettings() {
       const next = defaultSettings();
@@ -44,7 +59,16 @@ export const settingsMixin = {
       applySettings(next);
       this.reapplyEditorSettings();
       this.refreshReaderFont();
+      this.refreshActiveViewer();
       this.notify('已恢复默认设置', 'ok');
+    },
+    /* A viewer that declares settings can rerender itself when its group changes. */
+    refreshActiveViewer() {
+      if (!this.activeFile) return;
+      const viewer = this.activeViewer;
+      if (!viewer || viewer.id === 'editor') return;
+      this.destroyViewer();
+      this.$nextTick(() => this.mountViewer(this.activeFile));
     },
     /* Monaco applies options on the live editor, so changing values never reloads the file. */
     reapplyEditorSettings() {
@@ -52,7 +76,7 @@ export const settingsMixin = {
     },
     refreshReaderFont() {
       const host = this.$refs.viewerHost;
-      if (host) host.style.setProperty('--reader-font-size', this.settings.reader.fontSize + 'px');
+      if (host) host.style.setProperty('--reader-font-size', this.settings.markdown.fontSize + 'px');
     },
     refreshImageOptions() {
       // Image/SVG viewers read the dataset on mount; remount keeps the current file.

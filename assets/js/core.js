@@ -176,6 +176,14 @@ export const viewers = {
     });
     registry.set(viewer.id, viewer);
     registryVersion++;
+    // A viewer owns its settings group: declare `settings` here and the panel picks it up.
+    if (viewer.settings) {
+      try {
+        const api = globalThis.FolioSettings;
+        if (!api || !api.register) throw new Error('settings runtime not ready');
+        api.register(Object.assign({ id: viewer.id, title: viewer.name, icon: viewer.icon }, viewer.settings));
+      } catch (err) { console.warn('settings section failed', err); }
+    }
     listeners.forEach(fn => { try { fn(viewers.list()); } catch (err) { console.warn(err); } });
     return viewer;
   },

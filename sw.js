@@ -1,6 +1,6 @@
 /* Folio service worker — network first so edits show immediately; cache is offline fallback. */
 
-const VERSION = 'folio-v1.13.0';
+const VERSION = 'folio-v1.14.0';
 const SHELL = [
   './',
   './index.html',
