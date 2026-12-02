@@ -46,21 +46,22 @@ export const FileNode = {
     <div class="tree-node">
       <button class="tree-row" :class="{ 'is-active': isActive, 'is-pending': isDir && pending[node.path] }" :style="rowStyle" type="button"
         @click="click" :title="node.path || node.name" :aria-expanded="isDir ? isOpen : null">
-        <span v-if="isDir" class="tree-row__twist" :class="{ 'is-open': isOpen }">
-          <span class="material-symbols-outlined">chevron_right</span>
+        <span v-if="isDir" class="tree-row__twist" :class="{ 'is-open': isOpen, 'is-loading': pending[node.path] }">
+          <span class="material-symbols-outlined">{{ pending[node.path] ? 'progress_activity' : 'chevron_right' }}</span>
         </span>
         <span v-else class="tree-row__spacer"></span>
         <span class="material-symbols-outlined tree-row__icon">{{ icon }}</span>
         <span class="tree-row__name" v-html="highlightHtml"></span>
-        <span v-if="isDir && pending[node.path]" class="tree-row__badge tree-row__badge--always">…</span>
-        <span v-else class="tree-row__badge">{{ badge }}</span>
+        <span class="tree-row__badge">{{ badge }}</span>
       </button>
       <div v-if="isDir && isOpen && node.children && node.children.length" class="tree-children">
         <file-node v-for="child in node.children" :key="child.path" :node="child" :depth="depth + 1"
           :active-path="activePath" :expanded="expanded" :query="query" :force-open="forceOpen" :pending="pending"
           @open="$emit('open', $event)" @toggle="$emit('toggle', $event)"></file-node>
       </div>
-      <div v-else-if="isDir && isOpen && pending[node.path]" class="tree-loading">读取中…</div>
+      <div v-else-if="isDir && isOpen && pending[node.path]" class="tree-loading" aria-hidden="true">
+        <span class="tree-loading__bar"></span>
+      </div>
     </div>
   `
 };

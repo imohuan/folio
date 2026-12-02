@@ -153,18 +153,41 @@ code, pre { font-family: var(--mono); }
 .boot-fallback__card p { font-size: 12px; line-height: 1.7; color: var(--muted); }
 .boot-fallback__hint { font-size: 10.5px !important; color: var(--faint) !important; }
 
+/* One split header: the left column lines up with the sidebar, the right column
+   holds the current document and its tools. No second title row below. */
 .appbar {
-  height: 56px;
+  height: 42px;
   flex-shrink: 0;
   display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 0 16px 0 18px;
+  align-items: stretch;
+  padding: 0;
   background: var(--surface);
   border-bottom: 1px solid var(--line);
   position: relative;
   z-index: 40;
 }
+.appbar__col {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 8px 0 14px;
+  min-width: 0;
+  flex-shrink: 0;
+  transition: width .18s var(--ease);
+  overflow: hidden;
+}
+/* Only the split (folder open) header draws the column divider. */
+.appbar--split .appbar__col { border-right: 1px solid var(--line); background: var(--paper); }
+.appbar__main {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 0 6px 0 12px;
+  min-width: 0;
+  flex: 1;
+  overflow: hidden;
+}
+/* Welcome page has no top bar at all. */
 
 .brand {
   display: flex;
@@ -176,6 +199,20 @@ code, pre { font-family: var(--mono); }
   outline: none;
   flex-shrink: 0;
 }
+/* The left column is narrow; the wordmark collapses instead of overflowing. */
+.appbar__col .brand { min-width: 0; gap: 8px; padding-right: 2px; }
+.appbar__col .brand__text { min-width: 0; overflow: hidden; }
+.appbar__col .brand__name { white-space: nowrap; }
+.appbar__col .brand__tag { white-space: nowrap; }
+.appbar__col .menu-anchor { min-width: 0; }
+.appbar__col .appbar__folder { max-width: none; flex: 1 1 auto; min-width: 0; }
+/* Collapsed sidebar: only the mark stays, like a rail. */
+.appbar__col.is-collapsed { padding: 0 6px; justify-content: center; gap: 0; }
+.appbar__col.is-collapsed .brand__text,
+.appbar__col.is-collapsed .menu-anchor { display: none; }
+.appbar__col.is-collapsed .brand { padding: 0; }
+.appbar__rail-toggle { display: none; }
+.appbar__col.is-collapsed .appbar__rail-toggle { display: inline-grid; }
 .brand:focus-visible { box-shadow: 0 0 0 2px var(--line-strong); }
 .brand__mark { width: 27px; height: 27px; color: var(--ink); display: grid; place-items: center; }
 .brand__mark svg { width: 100%; height: 100%; }
@@ -235,7 +272,10 @@ code, pre { font-family: var(--mono); }
   transition: background .15s var(--ease), color .15s var(--ease);
   flex-shrink: 0;
 }
-.icon-btn:hover { background: var(--surface-sunken); color: var(--ink); }
+/* Toolbar buttons only shift colour on hover/press; no filled background. */
+.icon-btn:hover,
+.icon-btn:active { background: transparent; color: var(--ink); }
+.icon-btn:active { transform: translateY(.5px); }
 .icon-btn:focus-visible { outline: 2px solid var(--line-strong); outline-offset: -1px; }
 .icon-btn--sm { width: 26px; height: 26px; }
 .icon-btn--xs { width: 22px; height: 22px; }
@@ -336,6 +376,7 @@ code, pre { font-family: var(--mono); }
 
 /* ---------------- shell / sidebar ---------------- */
 
+/* The shell sits directly under the split header; its top edge is the header line. */
 .shell { flex: 1; display: flex; min-height: 0; position: relative; }
 
 .sidebar {
@@ -412,12 +453,13 @@ code, pre { font-family: var(--mono); }
   transition: background .12s var(--ease), color .12s var(--ease);
   white-space: nowrap;
 }
-.tree-row:hover { background: var(--surface-sunken); color: var(--ink); }
+/* Hover uses text colour only, so the tree stays calm and rows don't flash. */
+.tree-row:hover { color: var(--ink); }
 .tree-row:focus-visible { outline: 2px solid var(--line-strong); outline-offset: -2px; }
 .tree-row.is-active { background: var(--accent-soft); color: var(--ink); font-weight: 500; }
 .tree-row.is-active::before { content: ''; position: absolute; left: 0; top: 6px; bottom: 6px; width: 2px; border-radius: 2px; background: var(--ink); }
 .tree-row__twist { width: 15px; height: 15px; display: grid; place-items: center; border-radius: 3px; color: var(--faint); flex-shrink: 0; }
-.tree-row__twist:hover { background: var(--line); color: var(--ink); }
+.tree-row__twist:hover { color: var(--ink); }
 .tree-row__twist .material-symbols-outlined { font-size: 14px; transition: transform .18s var(--ease); }
 .tree-row__twist.is-open .material-symbols-outlined { transform: rotate(90deg); }
 .tree-row__spacer { width: 15px; flex-shrink: 0; }
@@ -427,8 +469,28 @@ code, pre { font-family: var(--mono); }
 .tree-row mark { background: var(--selection); color: inherit; border-radius: 2px; padding: 0 1px; }
 .tree-row__badge { font-family: var(--mono); font-size: 8.5px; color: var(--faint); text-transform: uppercase; letter-spacing: .04em; flex-shrink: 0; opacity: 0; }
 .tree-row__badge--always { opacity: 1; }
+.tree-row.is-pending .tree-row__badge { opacity: 0; }
 .tree-row.is-pending .tree-row__icon { opacity: .45; }
 .tree-row:hover .tree-row__badge { opacity: 1; }
+
+/* Loading a folder: the chevron turns into a spinner and the row says nothing. */
+.tree-row__twist.is-loading .material-symbols-outlined {
+  animation: folio-spin .8s linear infinite;
+  color: var(--ink-soft);
+}
+@keyframes folio-spin { to { transform: rotate(360deg); } }
+/* Placeholder rows while a folder is being read: a quiet shimmer, no wording. */
+.tree-loading { display: flex; flex-direction: column; gap: 5px; padding: 4px 10px 6px 36px; }
+.tree-loading__bar {
+  display: block;
+  height: 9px;
+  width: 68%;
+  border-radius: 4px;
+  background: linear-gradient(90deg, var(--surface-sunken) 0%, var(--line) 40%, var(--surface-sunken) 80%);
+  background-size: 220% 100%;
+  animation: folio-shimmer 1.3s ease-in-out infinite;
+}
+@keyframes folio-shimmer { from { background-position: 120% 0; } to { background-position: -40% 0; } }
 
 .tree-children { display: block; }
 
@@ -459,13 +521,13 @@ code, pre { font-family: var(--mono); }
 .workspace { flex: 1; display: flex; flex-direction: column; min-width: 0; min-height: 0; background: var(--paper); position: relative; }
 
 .docbar {
-  height: 46px;
+  height: 38px;
   flex-shrink: 0;
-  display: flex;
+  display: none;
   align-items: center;
   justify-content: space-between;
-  gap: 16px;
-  padding: 0 14px 0 22px;
+  gap: 10px;
+  padding: 0 10px 0 16px;
   background: var(--surface);
   border-bottom: 1px solid var(--line);
   position: relative;
@@ -489,8 +551,33 @@ code, pre { font-family: var(--mono); }
 .tabbar__more:hover { background: var(--surface-sunken); color: var(--ink); }
 .tabbar__more .material-symbols-outlined { font-size: 15px; }
 .tabmenu { position: fixed; z-index: 160; min-width: 180px; padding: 5px; background: var(--surface-raised); border: 1px solid var(--line); border-radius: var(--radius-m); box-shadow: var(--shadow-md); }
-.docbar__left { min-width: 0; flex: 1; display: flex; flex-direction: column; gap: 2px; }
-.docbar__right { display: flex; align-items: center; gap: 3px; }
+.docbar__left { min-width: 0; flex: 1; display: flex; align-items: center; gap: 8px; overflow: hidden; }
+/* The toolbar never shrinks its buttons; the path gives up space first. */
+.docbar__right { display: flex; align-items: center; gap: 2px; flex-shrink: 0; }
+.docbar__right .icon-btn { width: 26px; height: 26px; }
+.docbar__right .icon-btn .material-symbols-outlined { font-size: 18px; }
+.view-switch { height: 26px; padding: 0 8px; font-size: 11px; }
+
+/* Long paths and long file names truncate instead of pushing buttons out. */
+.crumbs { flex: 0 1 auto; min-width: 0; }
+.crumb { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.crumb--root { max-width: 120px; flex: 0 1 auto; }
+.crumb:not(.crumb--root):not(.crumb--current) { max-width: 110px; flex: 0 1 auto; }
+.crumb--current { max-width: min(360px, 32vw); flex: 0 1 auto; }
+.docmeta { flex-shrink: 0; }
+.viewer-tag { flex-shrink: 0; }
+.appbar__main .crumb--root { max-width: 108px; }
+.appbar__main .crumb:not(.crumb--root):not(.crumb--current) { max-width: 88px; }
+.appbar__main .crumb--current { max-width: min(300px, 24vw); }
+
+/* Header right side: path first, tools pinned to the end. */
+.appbar__main > .crumbs { flex: 0 1 auto; gap: 0; }
+.appbar__main > .viewer-tag { margin-left: 6px; }
+.appbar__main > .docmeta { margin-left: 6px; }
+.appbar__main .viewer-tools { display: flex; align-items: center; gap: 2px; flex-shrink: 0; }
+.appbar__main .appbar__open { height: 28px; padding: 0 10px; font-size: 11.5px; }
+.appbar__main .icon-btn { width: 26px; height: 26px; }
+.appbar__main .icon-btn .material-symbols-outlined { font-size: 18px; }
 
 .crumbs { display: flex; align-items: center; gap: 2px; min-width: 0; overflow: hidden; height: 18px; }
 .crumb { font-size: 11.5px; color: var(--faint); padding: 2px 4px; border-radius: 4px; white-space: nowrap; display: inline-flex; align-items: center; gap: 4px; }
@@ -514,7 +601,7 @@ button.crumb:hover { background: var(--surface-sunken); color: var(--ink); }
   .sidebar-toggle { display: inline-grid; }
 }
 
-.progress-rail { position: absolute; top: 46px; left: 0; right: 0; height: 2px; z-index: 11; pointer-events: none; }
+.progress-rail { position: absolute; top: 0; left: 0; right: 0; height: 2px; z-index: 11; pointer-events: none; }
 .progress-rail span { display: block; height: 100%; background: var(--ink); opacity: .5; transition: width .12s linear; }
 
 .docbody { flex: 1; min-height: 0; display: flex; position: relative; }
@@ -528,6 +615,8 @@ button.crumb:hover { background: var(--surface-sunken); color: var(--ink); }
 /* ---------------- overview ---------------- */
 
 .overview-scroll { flex: 1; overflow-y: auto; }
+/* Overview keeps the same two-row frame as the document view. */
+.overview-wrap { flex: 1; display: flex; flex-direction: column; min-height: 0; }
 .overview { max-width: 1060px; margin: 0 auto; padding: 46px 48px 54px; }
 .overview__head { display: flex; align-items: flex-end; justify-content: space-between; gap: 24px; padding-bottom: 26px; border-bottom: 1px solid var(--line); }
 .eyebrow { font-family: var(--mono); font-size: 9px; letter-spacing: .2em; color: var(--faint); text-transform: uppercase; margin-bottom: 10px; }

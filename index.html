@@ -55,8 +55,10 @@
   </div>
     <div id="app" v-cloak :class="{ 'is-resizing': resizing, 'is-dark': theme === 'dark' }">
 
-    <!-- ============ 顶栏 ============ -->
-    <header class="appbar">
+    <!-- ============ 顶栏：只在打开文件夹后出现；左列品牌+文件夹，右列当前文档 ============ -->
+    <header v-if="root" class="appbar appbar--split">
+      <div class="appbar__col" :class="{ 'is-collapsed': !sidebarOpen }"
+        :style="{ width: (sidebarOpen ? sidebarWidth : 52) + 'px' }">
       <div class="brand" @click="goHome" role="button" tabindex="0" title="回到文件夹概览" @keydown.enter="goHome">
         <span class="brand__mark" aria-hidden="true">
           <svg viewBox="0 0 28 28" fill="none">
@@ -71,8 +73,6 @@
         </span>
       </div>
 
-      <div v-if="root" class="appbar__divider"></div>
-
       <div v-if="root" class="menu-anchor">
         <button class="appbar__folder appbar__folder--button" type="button" @click.stop="toggleRecentMenu" :aria-expanded="recentMenuOpen" :title="root.name + ' · 点击切换历史文件夹'">
           <span class="material-symbols-outlined icon-14">folder_open</span>
@@ -85,28 +85,75 @@
           </div>
         </transition>
       </div>
-
-      <div class="appbar__spacer"></div>
-
-      <span v-if="indexState.running" class="appbar__index" :title="indexState.dirs.toLocaleString() + ' 个目录'" role="status">
-        <span class="appbar__index-dot"></span>
-        <span>索引 {{ indexState.scanned.toLocaleString() }}</span>
-      </span>
-
-      <button class="search-trigger" type="button" @click="openPalette" :title="isMac ? '搜索文件  ⌘K' : '搜索文件  Ctrl K'">
-        <span class="material-symbols-outlined">search</span>
-        <span class="search-trigger__label">搜索文件</span>
-      <kbd>{{ isMac ? '⌘K' : 'Ctrl K' }}</kbd>
+      <button v-if="!sidebarOpen" class="icon-btn appbar__rail-toggle" type="button" @click="sidebarOpen = true"
+        title="显示文件目录" aria-label="显示文件目录">
+        <span class="material-symbols-outlined">side_navigation</span>
       </button>
+      </div>
 
-      <div class="appbar__actions">
-        <button v-if="root" class="icon-btn appbar__sidebar-toggle" type="button" @click="sidebarOpen = !sidebarOpen" :title="sidebarOpen ? '收起文件目录' : '显示文件目录'" :aria-label="sidebarOpen ? '收起文件目录' : '显示文件目录'" :aria-pressed="sidebarOpen">
-          <span class="material-symbols-outlined">side_navigation</span>
+      <div class="appbar__main">
+        <template v-if="root">
+          <div class="crumbs" aria-label="当前位置">
+            <button class="crumb crumb--root" type="button" @click="showOverview" :title="root.name">
+              <span class="material-symbols-outlined icon-13">folder</span>{{ root.name }}
+            </button>
+            <template v-if="activeFile" v-for="(part, i) in pathParts" :key="i">
+              <span class="crumb__sep">/</span>
+              <button v-if="i < pathParts.length - 1" class="crumb" type="button" @click="revealFolder(part.path)" :title="part.path">
+                {{ part.name }}
+              </button>
+              <span v-else class="crumb crumb--current" :title="activePath">{{ part.name }}</span>
+            </template>
+          </div>
+          <span v-if="activeFile" class="viewer-tag"><span class="material-symbols-outlined icon-12">{{ activeViewer.icon || 'article' }}</span>{{ activeViewer.name }}</span>
+          <span v-if="activeFile" class="docmeta">{{ formatSize(activeFile.size) }} · {{ formatDate(activeFile.lastModified) }}</span>
+        </template>
+
+        <span class="appbar__spacer"></span>
+
+        <span v-if="indexState.running" class="appbar__index" :title="indexState.dirs.toLocaleString() + ' 个目录'" role="status">
+          <span class="appbar__index-dot"></span>
+          <span>{{ indexState.scanned.toLocaleString() }}</span>
+        </span>
+
+        <div v-if="activeFile" ref="viewerTools" class="viewer-tools"></div>
+        <button v-for="action in (activeFile ? viewerActions : [])" :key="action.id" class="icon-btn" type="button"
+          @click="runViewerAction(action)" :title="action.label" :aria-label="action.label">
+          <span class="material-symbols-outlined">{{ action.icon }}</span>
         </button>
-        <button class="icon-btn" type="button" @click="reloadFolder" v-if="root" title="重新读取当前文件夹" aria-label="重新读取当前文件夹">
-          <span class="material-symbols-outlined">refresh</span>
+        <span v-if="activeFile" class="action-sep"></span>
+        <div v-if="activeFile" class="menu-anchor">
+          <button class="btn btn--ghost btn--small view-switch" type="button" @click.stop="toggleViewerMenu" :aria-expanded="viewerMenuOpen">
+            <span class="material-symbols-outlined icon-14">visibility</span>
+            <span class="view-switch__text">切换视图</span>
+            <span class="material-symbols-outlined icon-12">expand_more</span>
+          </button>
+          <transition name="pop">
+            <div v-if="viewerMenuOpen" class="popmenu popmenu--right popmenu--wide" @click.stop>
+              <div class="popmenu__label">用以下查看器打开</div>
+              <button v-for="v in compatibleViewers" :key="v.id" class="popmenu__item" type="button"
+                :class="{ 'is-active': activeViewer.id === v.id }" @click="forceViewer(v)">
+                <span class="material-symbols-outlined">{{ v.icon || 'article' }}</span>
+                <span class="flex-1">{{ v.name }}<small v-if="v.plugin"> · 插件</small></span>
+                <span class="check" v-if="activeViewer.id === v.id">check</span>
+              </button>
+            </div>
+          </transition>
+        </div>
+        <button v-if="activeFile" class="icon-btn" type="button" @click="downloadActive" title="下载原文件" aria-label="下载原文件">
+          <span class="material-symbols-outlined">download</span>
         </button>
-        <button class="icon-btn" type="button" @click="openPlugins" title="查看器与插件" aria-label="查看器与插件">
+        <button v-if="activeFile && outline.length" class="icon-btn" type="button" @click="tocOpen = !tocOpen"
+          :title="tocOpen ? '收起右侧目录' : '显示右侧目录'" :aria-label="tocOpen ? '收起右侧目录' : '显示右侧目录'"
+          :aria-pressed="tocOpen">
+          <span class="material-symbols-outlined">{{ tocOpen ? 'right_panel_close' : 'right_panel_open' }}</span>
+        </button>
+
+        <button class="icon-btn" type="button" @click="openPalette"
+          :title="isMac ? '搜索文件  ⌘K' : '搜索文件  Ctrl K'" aria-label="搜索文件">
+          <span class="material-symbols-outlined">search</span>
+        </button>
+        <button v-if="root" class="icon-btn" type="button" @click="openPlugins" title="查看器与插件" aria-label="查看器与插件">
           <span class="material-symbols-outlined">extension</span>
           <span class="icon-btn__dot" v-if="pendingPlugins.length" :title="pendingPlugins.length + ' 个可安装插件'"></span>
         </button>
@@ -116,10 +163,6 @@
         <button class="icon-btn" type="button" @click="openSettings()" title="设置" aria-label="设置">
           <span class="material-symbols-outlined">tune</span>
         </button>
-        <button class="btn btn--ink appbar__open" type="button" @click="pickFolder">
-          <span class="material-symbols-outlined icon-16">drive_folder_upload</span>
-          <span>打开文件夹</span>
-        </button>
         <div class="menu-anchor">
           <button class="icon-btn" type="button" @click.stop="toggleMenu" title="更多选项" aria-label="更多选项" :aria-expanded="menuOpen">
             <span class="material-symbols-outlined">more_horiz</span>
@@ -127,7 +170,7 @@
           <transition name="pop">
             <div v-if="menuOpen" class="popmenu popmenu--right" @click.stop>
               <div class="popmenu__label">视图</div>
-              <button class="popmenu__item" type="button" @click="toggleToc">
+              <button v-if="activeFile" class="popmenu__item" type="button" @click="toggleToc">
                 <span class="material-symbols-outlined">toc</span>
                 <span class="flex-1">页面目录</span>
                 <span class="check" v-if="tocOpen">check</span>
@@ -146,8 +189,8 @@
               <button class="popmenu__item" type="button" @click="openShortcuts">
                 <span class="material-symbols-outlined">keyboard</span><span class="flex-1">快捷键</span><kbd>?</kbd>
               </button>
-              <button class="popmenu__item" type="button" @click="openSettings()">
-                <span class="material-symbols-outlined">tune</span><span class="flex-1">设置…</span>
+              <button v-if="root" class="popmenu__item" type="button" @click="reloadFolder">
+                <span class="material-symbols-outlined">refresh</span><span class="flex-1">重新读取文件夹</span>
               </button>
               <button class="popmenu__item" type="button" @click="openPlugins">
                 <span class="material-symbols-outlined">extension</span><span class="flex-1">插件与扩展</span>
@@ -155,9 +198,19 @@
               <button v-if="root" class="popmenu__item" type="button" @click="showOverview">
                 <span class="material-symbols-outlined">dashboard</span><span class="flex-1">文件夹概览</span>
               </button>
+              <button class="popmenu__item" type="button" @click="pickFolder">
+                <span class="material-symbols-outlined">drive_folder_upload</span><span class="flex-1">打开文件夹…</span>
+              </button>
             </div>
           </transition>
         </div>
+        <button class="btn btn--ink appbar__open" type="button" @click="pickFolder">
+          <span class="material-symbols-outlined icon-16">drive_folder_upload</span>
+          <span class="appbar__open-label">打开文件夹</span>
+        </button>
+        <button v-if="root" class="icon-btn" type="button" @click="sidebarOpen = !sidebarOpen" :title="sidebarOpen ? '收起文件目录' : '显示文件目录'" :aria-label="sidebarOpen ? '收起文件目录' : '显示文件目录'" :aria-pressed="sidebarOpen">
+          <span class="material-symbols-outlined">side_navigation</span>
+        </button>
       </div>
     </header>
 
@@ -224,68 +277,6 @@
       <main class="workspace">
         <!-- 文档视图 -->
         <template v-if="activeFile">
-          <div class="docbar">
-            <div class="docbar__left">
-              <div class="crumbs" aria-label="当前位置">
-                <button class="crumb crumb--root" type="button" @click="showOverview" :title="root.name">
-                  <span class="material-symbols-outlined icon-13">folder</span>{{ root.name }}
-                </button>
-                <template v-for="(part, i) in pathParts" :key="i">
-                  <span class="crumb__sep">/</span>
-                  <button v-if="i < pathParts.length - 1" class="crumb" type="button" @click="revealFolder(part.path)" :title="part.path">
-                    {{ part.name }}
-                  </button>
-                  <span v-else class="crumb crumb--current" :title="activePath">{{ part.name }}</span>
-                </template>
-              </div>
-              <span class="docbar__sep"></span>
-              <span class="viewer-tag"><span class="material-symbols-outlined icon-12">{{ activeViewer.icon || 'article' }}</span>{{ activeViewer.name }}</span>
-              <span class="docmeta">{{ formatSize(activeFile.size) }} · {{ formatDate(activeFile.lastModified) }}</span>
-              <span v-if="activeFile.truncated" class="warn-inline">大文件已截断</span>
-            </div>
-            <div class="docbar__right">
-              <div ref="viewerTools" class="viewer-tools"></div>
-              <span v-if="viewerToolsCount" class="action-sep"></span>
-              <button v-for="action in viewerActions" :key="action.id" class="icon-btn" type="button"
-                @click="runViewerAction(action)" :title="action.label" :aria-label="action.label">
-                <span class="material-symbols-outlined">{{ action.icon }}</span>
-              </button>
-              <span class="action-sep"></span>
-              <div class="menu-anchor">
-                <button class="btn btn--ghost btn--small view-switch" type="button" @click.stop="toggleViewerMenu" :aria-expanded="viewerMenuOpen">
-                  <span class="material-symbols-outlined icon-14">visibility</span>
-                  <span class="view-switch__text">切换视图</span>
-                  <span class="material-symbols-outlined icon-12">expand_more</span>
-                </button>
-                <transition name="pop">
-                  <div v-if="viewerMenuOpen" class="popmenu popmenu--right popmenu--wide" @click.stop>
-                    <div class="popmenu__label">用以下查看器打开</div>
-                    <button v-for="v in compatibleViewers" :key="v.id" class="popmenu__item" type="button"
-                      :class="{ 'is-active': activeViewer.id === v.id }" @click="forceViewer(v)">
-                      <span class="material-symbols-outlined">{{ v.icon || 'article' }}</span>
-                      <span class="flex-1">{{ v.name }}<small v-if="v.plugin"> · 插件</small></span>
-                      <span class="check" v-if="activeViewer.id === v.id">check</span>
-                    </button>
-                  </div>
-                </transition>
-              </div>
-              <button class="icon-btn" type="button" @click="downloadActive" title="下载原文件" aria-label="下载原文件">
-                <span class="material-symbols-outlined">download</span>
-              </button>
-              <button v-if="outline.length" class="icon-btn" type="button" @click="tocOpen = !tocOpen"
-                :title="tocOpen ? '收起右侧目录' : '显示右侧目录'" :aria-label="tocOpen ? '收起右侧目录' : '显示右侧目录'"
-                :aria-pressed="tocOpen">
-                <span class="material-symbols-outlined">{{ tocOpen ? 'right_panel_close' : 'right_panel_open' }}</span>
-              </button>
-              <button v-else-if="activeFile" class="icon-btn" type="button" @click="openPlugins"
-                title="用其他查看器打开这个文件" aria-label="切换查看器">
-                <span class="material-symbols-outlined">extension</span>
-              </button>
-              <button class="icon-btn sidebar-toggle" :class="{ 'is-visible': !sidebarOpen }" type="button" @click="sidebarOpen = !sidebarOpen" :title="sidebarOpen ? '收起文件目录' : '显示文件目录'" :aria-label="sidebarOpen ? '收起文件目录' : '显示文件目录'">
-                <span class="material-symbols-outlined">side_navigation</span>
-              </button>
-            </div>
-          </div>
 
           <div class="tabbar" v-if="tabs.length">
             <div class="tabbar__scroll" @wheel="onTabWheel">
@@ -455,7 +446,7 @@
       <div class="welcome__inner">
         <div class="welcome__top">
           <span class="welcome__eyebrow">LOCAL-FIRST · DOCUMENT VIEWER</span>
-          <span class="welcome__version">v1.14</span>
+          <span class="welcome__version">v1.16</span>
         </div>
 
         <div class="welcome__hero">

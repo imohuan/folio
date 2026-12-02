@@ -212,13 +212,13 @@
   .feature + .feature { padding-left: 0; border-left: 0; border-top: 1px solid var(--line); }
 }
 
-@media (min-width: 861px) {
-  .sidebar.is-closed { display: none; }
-}
+/* Collapsing the sidebar applies at every width; narrow screens use the overlay instead. */
+.sidebar.is-closed { display: none; }
 
 
 @media (max-width: 860px) {
   .appbar__sidebar-toggle { display: none; }
+  .sidebar.is-closed { display: flex; }
   .toast-host { bottom: auto; top: calc(env(safe-area-inset-top, 0px) + 58px); }
   .sidebar { position: absolute; left: 0; top: 0; bottom: 0; width: 292px !important; transform: translateX(-102%); transition: transform .22s var(--ease); box-shadow: var(--shadow-lg); }
   .sidebar.is-open { transform: none; }
@@ -250,7 +250,7 @@
   .welcome__top { padding-bottom: 16px; }
   .docmeta { display: none; }
   .docbar { height: 44px; }
-  .progress-rail { top: 44px; }
+.progress-rail { top: 0; }
   .image-canvas { padding: 16px; }
   .media-viewer { padding: 16px; }
   .toast-host { left: 16px; right: 16px; transform: none; align-items: stretch; }
