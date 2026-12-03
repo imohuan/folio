@@ -8,6 +8,7 @@ export const FileNode = {
     activePath: String,
     expanded: { type: Object, required: true },
     query: String,
+    menuPath: String,
     forceOpen: Boolean,
     pending: { type: Object, default: () => ({}) },
     dirty: { type: Object, default: () => ({}) }
@@ -19,6 +20,9 @@ export const FileNode = {
        active file made ancestors impossible to collapse while a child was open. */
     isOpen() { return this.forceOpen || !!this.expanded[this.node.path]; },
     isActive() { return !this.isDir && this.activePath === this.node.path; },
+    /* The row whose context menu is open stays highlighted, so it is obvious
+       which file the menu belongs to. */
+    isMenu() { return !!this.menuPath && this.menuPath === this.node.path; },
     isDirty() { return !this.isDir && !!this.dirty[this.node.path]; },
     highlightHtml() {
       const name = this.node.name;
@@ -47,7 +51,7 @@ export const FileNode = {
   },
   template: `
     <div class="tree-node">
-      <button class="tree-row" :class="{ 'is-active': isActive, 'is-pending': isDir && pending[node.path] }" :style="rowStyle" type="button" :data-path="node.path"
+      <button class="tree-row" :class="{ 'is-active': isActive, 'is-menu': isMenu, 'is-pending': isDir && pending[node.path] }" :style="rowStyle" type="button" :data-path="node.path"
         @click="click" @contextmenu.prevent.stop="$emit('menu', { event: $event, node })"
         :title="node.path || node.name" :aria-expanded="isDir ? isOpen : null">
         <span v-if="isDir" class="tree-row__twist" :class="{ 'is-open': isOpen, 'is-loading': pending[node.path] }">
@@ -61,7 +65,7 @@ export const FileNode = {
       </button>
       <div v-if="isDir && isOpen && node.children && node.children.length" class="tree-children">
         <file-node v-for="child in node.children" :key="child.path" :node="child" :depth="depth + 1"
-          :active-path="activePath" :expanded="expanded" :query="query" :force-open="forceOpen" :pending="pending" :dirty="dirty"
+          :active-path="activePath" :expanded="expanded" :query="query" :menu-path="menuPath" :force-open="forceOpen" :pending="pending" :dirty="dirty"
           @open="$emit('open', $event)" @toggle="$emit('toggle', $event)" @menu="$emit('menu', $event)"></file-node>
       </div>
       <div v-else-if="isDir && isOpen && pending[node.path]" class="tree-loading" aria-hidden="true">

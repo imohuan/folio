@@ -1,4 +1,4 @@
-import { normalizePath, escapeHtml } from '../core.js';
+import { normalizePath, dirnameOf, escapeHtml } from '../core.js';
 
 /* Sidebar tree context menu: copy paths, rename, delete, open, download. */
 export const fileMenuMixin = {
@@ -8,7 +8,7 @@ export const fileMenuMixin = {
       this.menuOpen = false;
       this.viewerMenuOpen = false;
       this.tabMenu = null;
-      this.nodeMenu = { x: Math.min(event.clientX, innerWidth - 220), y: Math.min(event.clientY, innerHeight - 300), node };
+      this.nodeMenu = { x: Math.min(event.clientX, innerWidth - 220), y: Math.min(event.clientY, innerHeight - 380), node };
     },
     closeNodeMenu() { this.nodeMenu = null; },
     onDocClickCloseNodeMenu(event) {
@@ -25,7 +25,92 @@ export const fileMenuMixin = {
       if (action === 'download') return this.downloadPath(node.path);
       if (action === 'rename') return this.renameNode(node);
       if (action === 'delete') return this.deleteNode(node);
+      if (action === 'new-file') return this.createEntry(node, 'file');
+      if (action === 'new-folder') return this.createEntry(node, 'directory');
       if (action === 'reveal') return this.revealNode(node);
+    },
+    /* New items go into the clicked folder, or next to a clicked file. */
+    createTargetPath(node) {
+      return node.kind === 'directory' ? normalizePath(node.path) : dirnameOf(node.path);
+    },
+    async createEntry(node, kind) {
+      if (!this.dirHandle || typeof this.dirHandle.values !== 'function') {
+        this.notify(this.root && this.root.demo ? '示例文件夹是只读的' : '这个文件夹不支持新建（需要重新选择目录）', 'info');
+        return;
+      }
+      const basePath = this.createTargetPath(node);
+      const isDir = kind === 'directory';
+      const name = await this.promptDialog({
+        title: isDir ? '新建文件夹' : '新建文件',
+        message: basePath ? '位置：' + basePath : '位置：根目录',
+        inputLabel: isDir ? '文件夹名' : '文件名（带后缀，例如 notes.md）',
+        value: '',
+        icon: isDir ? 'create_new_folder' : 'note_add',
+        confirmText: '创建'
+      });
+      if (!name) return;
+      if (/[\\/:*?"<>|]/.test(name)) {
+        this.notify('名称里不能包含 \\ / : * ? " < > |', 'error');
+        return;
+      }
+      try {
+        const dirHandle = await this.dirHandleForPath(basePath);
+        if (!dirHandle) throw new Error('这个文件夹不支持新建（示例或一次性选择）');
+        if (await this.entryExists(dirHandle, name)) { this.notify('已经有同名项目：' + name, 'error'); return; }
+        if (isDir) {
+          await dirHandle.getDirectoryHandle(name, { create: true });
+        } else {
+          const handle = await dirHandle.getFileHandle(name, { create: true });
+          const writable = await handle.createWritable();
+          await writable.write('');
+          await writable.close();
+        }
+        const path = basePath ? basePath + '/' + name : name;
+        await this.refreshDirNode(basePath);
+        if (!isDir) {
+          const created = this.filesMap.get(path);
+          if (created) this.openFile(created);
+        }
+        this.notify((isDir ? '已新建文件夹 ' : '已新建文件 ') + name, 'ok');
+      } catch (err) {
+        console.warn(err);
+        this.notify('新建失败：' + (err.message || err), 'error');
+      }
+    },
+    /* getFileHandle throws for a directory and getDirectoryHandle throws for a
+       file, so either success means something already owns the name. */
+    async entryExists(dirHandle, name) {
+      const isFile = await dirHandle.getFileHandle(name).then(() => true, () => false);
+      if (isFile) return true;
+      return dirHandle.getDirectoryHandle(name).then(() => true, () => false);
+    },
+    /* Resolve a directory path to its handle, checking read-write permission. */
+    async dirHandleForPath(dirPath) {
+      let handle = this.dirHandle;
+      if (!handle || !handle.values) return null;
+      if (handle.queryPermission) {
+        let permission = await handle.queryPermission({ mode: 'readwrite' });
+        if (permission !== 'granted' && handle.requestPermission) permission = await handle.requestPermission({ mode: 'readwrite' });
+        if (permission !== 'granted') { this.notify('需要读写权限才能新建文件', 'error'); return null; }
+      }
+      const clean = normalizePath(dirPath);
+      if (!clean) return handle;
+      try {
+        for (const part of clean.split('/')) handle = await handle.getDirectoryHandle(part);
+        return handle;
+      } catch (err) {
+        return null;
+      }
+    },
+    /* Re-read one folder in place so expanded branches and open tabs stay put. */
+    async refreshDirNode(dirPath) {
+      const node = this.findTreeNode(dirPath);
+      if (!node || node.kind !== 'directory' || !node.handle) { await this.reloadFolder(); return; }
+      node.loaded = false;
+      node.children = null;
+      await this.ensureDirLoaded(node);
+      if (dirPath) this.expanded = Object.assign({}, this.expanded, { [dirPath]: true });
+      this.collectEntries(this.root).forEach(entry => this.filesMap.set(entry.path, entry));
     },
     async revealNode(node) {
       if (!node) return;
