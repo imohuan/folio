@@ -361,6 +361,10 @@ code, pre { font-family: var(--mono); }
   min-width: 200px;
   padding: 5px;
   background: var(--surface-raised);
+  /* Fully opaque: the bar behind it is translucent, and a see-through menu
+     over the document looked broken. */
+  background-image: none;
+  backdrop-filter: none;
   border: 1px solid var(--line);
   border-radius: var(--radius-m);
   box-shadow: var(--shadow-md);

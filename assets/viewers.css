@@ -20,7 +20,9 @@
    gap above and below the page always matches the side margins. */
 .html-canvas { flex: 1; min-height: 0; overflow: auto; display: flex; justify-content: center; padding: 14px; }
 .html-frame-wrap { position: relative; flex: 1 1 auto; min-height: 320px; display: flex; width: 100%; max-width: 100%; margin: 0 auto; }
-.html-frame-wrap.is-fixed { transition: width .18s var(--ease); }
+/* A fixed width must not be stretched back by flex-grow: that made the drag
+   change the number while the frame still filled the whole canvas. */
+.html-frame-wrap.is-fixed { flex: 0 0 auto; transition: width .18s var(--ease); }
 .html-viewer.is-resizing .html-frame-wrap { transition: none; }
 .html-resizer { position: absolute; top: 0; bottom: 0; right: -14px; width: 22px; cursor: ew-resize; touch-action: none; display: flex; justify-content: center; }
 .html-resizer::after { content: ''; width: 2px; border-radius: 2px; background: transparent; transition: background .12s var(--ease); }
