@@ -99,6 +99,7 @@ export const uiMixin = {
       this.resizing = true;
       /* 300px keeps the brand, the folder picker and the tree readable; it was
          220px, which clipped the folder row. */
+      /* 620 is the widest the tree gets before the document column suffers. */
       const move = (ev) => { this.sidebarWidth = Math.max(300, Math.min(620, startWidth + ev.clientX - startX)); };
       const up = () => {
         this.resizing = false;

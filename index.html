@@ -198,11 +198,12 @@
                 文件只在本地读取
               </div>
             </div>
-            <div class="splitter" @pointerdown.prevent="startResize" title="拖动调整侧栏宽度" @dblclick="resetSidebarWidth"></div>
           </aside>
-
-
   </div>
+
+  <!-- Splitter lives in the shell, between the two columns, so it can never be
+       covered by either column and is wider/easier to grab. -->
+  <div class="splitter" :style="{ left: (sidebarOpen ? Math.min(sidebarWidth, 620) : 52) + 'px' }" @pointerdown.prevent="startResize" title="拖动调整侧栏宽度，双击恢复默认" @dblclick="resetSidebarWidth"></div>
 
   <!-- Right column: document bar + tabs + viewer fill whatever is left. -->
   <div class="shell__main">

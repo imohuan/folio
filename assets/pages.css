@@ -228,7 +228,7 @@
   .sidebar.is-closed { display: flex; }
   .toast-host { bottom: auto; top: calc(env(safe-area-inset-top, 0px) + 58px); }
   /* Narrow screens: the left column slides in over the document. */
-  .shell__side { position: absolute; left: 0; top: 0; bottom: 0; width: 292px !important; transform: translateX(-102%); transition: transform .22s var(--ease); box-shadow: var(--shadow-lg); z-index: 30; background: var(--paper); }
+  .shell__side { position: absolute; left: 0; top: 0; bottom: 0; width: 292px !important; transform: translateX(-102%); transition: transform .22s var(--ease); box-shadow: var(--shadow-lg); z-index: 30; background: var(--paper); border-right: 1px solid var(--line); }
   .shell__side:has(.sidebar.is-open) { transform: none; }
   .splitter { display: none; }
   .sidebar-toggle { display: inline-grid; }
