@@ -166,7 +166,9 @@ code, pre { font-family: var(--mono); }
   background: var(--surface);
   border-bottom: 1px solid var(--line);
   position: relative;
-  z-index: 40;
+  /* Above the shell splitter (46): the folder dropdown lives in this bar and
+     must paint over the divider line, not behind it. */
+  z-index: 50;
 }
 .appbar__col {
   display: flex;
