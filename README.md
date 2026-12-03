@@ -40,6 +40,10 @@
 
 **CSV 表格**：示例插件，按需加载，支持复制为 CSV。
 
+**HTML 网页**：`.html` 在同源沙箱 iframe 里运行，页面里的相对 CSS、图片、脚本和 `fetch()` 都指向当前文件夹；底部控制台能看页面日志、报错与加载失败的资源。
+
+HTML 预览的工具栏还能把页面用到的 CDN 资源（含 CSS/JS 内部的相对依赖）缓存到同目录 `_folio_cache/`，之后离线也能打开；再点一次会重新下载覆盖。
+
 ![CSV 表格](docs/screenshots/csv.png)
 
 **SQLite 数据库**：点击才加载 sql.js，可浏览表结构并直接执行 SQL。
@@ -211,7 +215,7 @@ folio/
 │   │   ├── components/   # file-node 目录树节点
 │   │   └── viewers/      # markdown / code / image / svg / media / pdf / text
 │   └── pwa.js
-├── plugins/              # 可选查看器插件（csv / mermaid / db）
+├── plugins/              # 可选查看器插件（csv / mermaid / db / html）
 ├── demo/                 # 示例书架（manifest 驱动）
 ├── scripts/              # 示例资源、测试探针
 ├── sw.js                 # PWA 缓存

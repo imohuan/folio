@@ -23,5 +23,14 @@
     "extensions": ["db", "sqlite", "sqlite3", "db3"],
     "script": "db-viewer.js",
     "before": ["db-menu.js"]
+  },
+  {
+    "id": "html",
+    "name": "HTML 网页",
+    "icon": "html",
+    "description": "在沙箱里运行页面，自动把相对路径映射到当前文件夹",
+    "extensions": ["html", "htm", "xhtml", "shtml"],
+    "script": "html-viewer.js",
+    "before": ["html-assets.js"]
   }
 ]

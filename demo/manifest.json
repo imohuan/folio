@@ -16,6 +16,11 @@
     { "path": "assets/diagram.svg", "mtime": "2026-11-26T15:48:00+08:00" },
     { "path": "assets/cover.png", "mtime": "2026-11-26T15:40:00+08:00" },
     { "path": "assets/ambient.mp3", "mtime": "2026-11-25T18:00:00+08:00" },
-    { "path": "assets/clip.webm", "mtime": "2026-11-25T18:12:00+08:00" }
+    { "path": "assets/clip.webm", "mtime": "2026-11-25T18:12:00+08:00" },
+    { "path": "pages/index.html", "mtime": "2026-12-03T09:10:00+08:00" },
+    { "path": "pages/site.css", "mtime": "2026-12-03T09:10:00+08:00" },
+    { "path": "pages/app.js", "mtime": "2026-12-03T09:10:00+08:00" },
+    { "path": "pages/data.json", "mtime": "2026-12-03T09:10:00+08:00" },
+    { "path": "pages/cdn-demo.html", "mtime": "2026-12-03T09:20:00+08:00" }
   ]
 }

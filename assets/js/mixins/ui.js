@@ -97,7 +97,9 @@ export const uiMixin = {
       const startX = event.clientX;
       const startWidth = this.sidebarWidth;
       this.resizing = true;
-      const move = (ev) => { this.sidebarWidth = Math.max(220, Math.min(480, startWidth + ev.clientX - startX)); };
+      /* 300px keeps the brand, the folder picker and the tree readable; it was
+         220px, which clipped the folder row. */
+      const move = (ev) => { this.sidebarWidth = Math.max(300, Math.min(620, startWidth + ev.clientX - startX)); };
       const up = () => {
         this.resizing = false;
         localStorage.setItem('folio.sidebarWidth', String(this.sidebarWidth));
@@ -109,7 +111,7 @@ export const uiMixin = {
       window.addEventListener('pointerup', up);
       window.addEventListener('pointercancel', up);
     },
-    resetSidebarWidth() { this.sidebarWidth = 286; localStorage.setItem('folio.sidebarWidth', '286'); },
+    resetSidebarWidth() { this.sidebarWidth = 312; localStorage.setItem('folio.sidebarWidth', '312'); },
     onGlobalKeydown(event) {
       const tag = (event.target && event.target.tagName) || '';
       const typing = /INPUT|TEXTAREA|SELECT/.test(tag) || (event.target && event.target.isContentEditable);

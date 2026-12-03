@@ -1,4 +1,4 @@
-import { viewers, normalizePath, dirnameOf, joinPath, copyText } from '../core.js';
+import { viewers, normalizePath, dirnameOf, joinPath, copyText, isBinaryName } from '../core.js';
 
 /* Document opening, viewer mounting, viewer context and preview toolbar actions. */
 export const previewMixin = {
@@ -60,9 +60,15 @@ export const previewMixin = {
       await this.mountViewer(file);
     },
 
+    /* "View code" always means the Monaco viewer, because it can highlight and
+       later edit. The plain text reader stays reserved for binary files, whose
+       bytes Monaco would only show as garbage. */
     openAsText() {
+      if (!this.activeFile) return;
+      const codeViewer = viewers.get('code');
+      if (codeViewer && !isBinaryName(this.activeFile.name)) { this.forceViewer(codeViewer); return; }
       const textViewer = viewers.get('text');
-      if (this.activeFile && textViewer) this.forceViewer(textViewer);
+      if (textViewer) this.forceViewer(textViewer);
     },
 
     forceViewer(viewer) {
@@ -224,6 +230,20 @@ export const previewMixin = {
           const clean = String(href || '').trim();
           if (/^(https?:|data:|blob:)/i.test(clean)) return clean;
           const path = resolvePath(clean);
+          /* Files the app created itself (a plugin's sidecar output) are not in
+             the tree index yet, so fall back to reading them from disk. */
+          if (path && !self.filesMap.has(path) && !self.findIndexedFile(path) && self.dirHandle) {
+            try {
+              let node = self.dirHandle;
+              const parts = path.split('/').filter(Boolean);
+              const name = parts.pop();
+              for (const part of parts) node = await node.getDirectoryHandle(part);
+              const blob = await (await node.getFileHandle(name)).getFile();
+              const url = URL.createObjectURL(blob);
+              scope.urls.push(url);
+              return url;
+            } catch (err) { /* fall through to the index lookup */ }
+          }
           const entry = path && (self.filesMap.get(path) || self.findIndexedFile(path));
           if (!entry) return null;
           if (!entry.file && entry.handle) entry.file = await entry.handle.getFile();
@@ -239,6 +259,32 @@ export const previewMixin = {
           return (self.filesMap.has(path) || self.findIndexedFile(path)) ? path : null;
         },
         open: (path) => { if (alive()) self.openPath(path); },
+        /* Writable directory that holds this file. Plugins use it to write
+           sidecar output (e.g. a cached copy of a page's CDN assets). */
+        directory: async () => {
+          if (!alive() || !self.dirHandle) return null;
+          try {
+            let node = self.dirHandle;
+            for (const part of dir.split('/').filter(Boolean)) node = await node.getDirectoryHandle(part);
+            return node;
+          } catch (err) { return null; }
+        },
+        /* Re-read a folder so files a plugin just wrote appear in the tree. */
+        refreshTree: async (dirPath, expandPaths) => {
+          if (!alive() || !self.dirHandle) return false;
+          try {
+            await self.refreshDirNode(String(dirPath || ''));
+            if (Array.isArray(expandPaths) && expandPaths.length) {
+              const next = Object.assign({}, self.expanded);
+              expandPaths.forEach((path) => { next[path] = true; });
+              self.expanded = next;
+            }
+            return true;
+          } catch (err) {
+            console.warn('[folio] 刷新目录失败', err);
+            return false;
+          }
+        },
         openAsText: () => { if (alive()) self.openAsText(); },
         plugins: () => { if (alive()) self.openPlugins(); },
         download: () => { if (alive()) self.downloadActive(); },

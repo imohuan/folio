@@ -37,6 +37,7 @@ assets/
     mixins/             按职责拆分的功能模块（见下）
     components/         Vue 组件（树节点、下拉、滑块、设置面板、对话框等）
     viewers/            内置查看器（markdown / code / text / image / svg / media / pdf）
+  viewers.css           查看器相关样式（图片、SVG、HTML、表格、数据库）
 
 plugins/
   plugins.json          可选插件清单（打开文件时按扩展名懒加载）
@@ -44,6 +45,9 @@ plugins/
   mermaid-viewer.js     Mermaid 插件
   db-viewer.js          SQLite 插件（点击才加载 sql.js）
   db-menu.js            数据库插件用的轻量下拉菜单
+  html-viewer.js        HTML 网页预览（同源沙箱 iframe + 相对路径映射）
+  html-assets.js        HTML 资源改写、运行时桥接、页面日志转发
+  html-console.js       预览底部的控制台抽屉
 
 demo/                   内置示例书架（manifest.json 列出所有文件，演示用）
 docs/plugin-development.md   插件开发指南（对外文档）
@@ -83,6 +87,7 @@ Folio.viewers.register({
 - `priority` 决定默认查看器；Monaco（`code`）是所有文本的默认预览，纯文本（`text`）排第二。
 - `match(entry)` 可以按文件名/MIME 命中，用于没有扩展名的特殊文件。
 - 插件用 `plugins/plugins.json` 声明，打开对应扩展名时先懒加载脚本，再选查看器。
+- 「查看源码」类入口统一走 `ctx.openAsText()`，它固定切到 Monaco（`code` 查看器）；只有二进制文件才退回纯文本。
 - 插件上下文 `ctx` 提供 `text() / blob() / url() / asset() / linkPath() / open() / download() / notify() / action() / setOutline() / editable / onEdit() / isDirty() / save() / setSetting()` 等，完整表在 `docs/plugin-development.md`。
 
 **文件夹与路径**

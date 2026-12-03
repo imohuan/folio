@@ -39,6 +39,7 @@
   <link id="hljs-dark" rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@highlightjs/cdn-assets@11.11.1/styles/github-dark.min.css" disabled>
   <link rel="stylesheet" href="https://unpkg.com/kit-ui-js@1.0.1/kit.css">
   <link rel="stylesheet" href="assets/styles.css">
+  <link rel="stylesheet" href="assets/viewers.css">
   <link rel="stylesheet" href="assets/pages.css">
   <link rel="stylesheet" href="assets/settings.css">
   <link rel="stylesheet" href="assets/dialog.css">
@@ -57,389 +58,397 @@
     <div id="app" v-cloak :class="{ 'is-resizing': resizing, 'is-dark': theme === 'dark' }">
 
     <!-- ============ 顶栏：只在打开文件夹后出现；左列品牌+文件夹，右列当前文档 ============ -->
-    <header v-if="root" class="appbar appbar--split">
-      <div class="appbar__col" :class="{ 'is-collapsed': !sidebarOpen }"
-        :style="{ width: (sidebarOpen ? sidebarWidth : 52) + 'px' }">
-      <div class="brand" @click="goHome" role="button" tabindex="0" title="回到文件夹概览" @keydown.enter="goHome">
-        <span class="brand__mark" aria-hidden="true">
-          <svg viewBox="0 0 28 28" fill="none">
-            <path d="M7.5 4.75h9.1L21 9.15v14.1H7.5V4.75Z" stroke="currentColor" stroke-width="1.4"/>
-            <path d="M16.4 4.9v4.4h4.35" stroke="currentColor" stroke-width="1.4"/>
-            <path d="M11 13.2h6.2M11 16.4h6.2M11 19.6h3.8" stroke="currentColor" stroke-width="1.2" opacity=".48"/>
-          </svg>
-        </span>
-        <span class="brand__text">
-          <span class="brand__name">Folio</span>
-          <span class="brand__tag">folder reader</span>
-        </span>
-      </div>
-
-      <div v-if="root" class="menu-anchor">
-        <button class="appbar__folder appbar__folder--button" type="button" @click.stop="toggleRecentMenu" :aria-expanded="recentMenuOpen" :title="root.name + ' · 点击切换历史文件夹'">
-          <span class="material-symbols-outlined icon-14">folder_open</span>
-          <span class="truncate">{{ root.name }}</span>
-          <span class="material-symbols-outlined icon-12">expand_more</span>
-        </button>
-        <transition name="pop">
-          <div v-if="recentMenuOpen" class="popmenu popmenu--wide" @click.stop>
-            <folder-menu :entries="recentFolders" :current="root.name" @pick="openRecent" @remove="removeRecent" @browse="pickFolder"></folder-menu>
-          </div>
-        </transition>
-      </div>
-      <button v-if="!sidebarOpen" class="icon-btn appbar__rail-toggle" type="button" @click="sidebarOpen = true"
-        title="显示文件目录" aria-label="显示文件目录">
-        <span class="material-symbols-outlined">side_navigation</span>
-      </button>
-      </div>
-
-      <div class="appbar__main">
-        <template v-if="root">
-          <div class="crumbs" aria-label="当前位置">
-            <button class="crumb crumb--root" type="button" @click="showOverview" :title="root.name">
-              <span class="material-symbols-outlined icon-13">folder</span>{{ root.name }}
-            </button>
-            <template v-if="activeFile" v-for="(part, i) in pathParts" :key="i">
-              <span class="crumb__sep">/</span>
-              <button v-if="i < pathParts.length - 1" class="crumb" type="button" @click="revealFolder(part.path)" :title="part.path">
-                {{ part.name }}
-              </button>
-              <span v-else class="crumb crumb--current" :title="activePath">{{ part.name }}</span>
-            </template>
-          </div>
-          <span v-if="activeFile" class="viewer-tag"><span class="material-symbols-outlined icon-12">{{ activeViewer.icon || 'article' }}</span>{{ activeViewer.name }}</span>
-          <span v-if="activeFile" class="docmeta">{{ formatSize(activeFile.size) }} · {{ formatDate(activeFile.lastModified) }}</span>
-        </template>
-
-        <span class="appbar__spacer"></span>
-
-        <span v-if="indexState.running" class="appbar__index" :title="indexState.dirs.toLocaleString() + ' 个目录'" role="status">
-          <span class="appbar__index-dot"></span>
-          <span>{{ indexState.scanned.toLocaleString() }}</span>
-        </span>
-
-        <div v-if="activeFile" ref="viewerTools" class="viewer-tools"></div>
-        <button v-for="action in (activeFile ? viewerActions : [])" :key="action.id" class="icon-btn" type="button"
-          @click="runViewerAction(action)" :title="action.label" :aria-label="action.label">
-          <span class="material-symbols-outlined">{{ action.icon }}</span>
-        </button>
-        <span v-if="activeFile" class="action-sep"></span>
-        <div v-if="activeFile" class="menu-anchor">
-          <button class="btn btn--ghost btn--small view-switch" type="button" @click.stop="toggleViewerMenu" :aria-expanded="viewerMenuOpen">
-            <span class="material-symbols-outlined icon-14">visibility</span>
-            <span class="view-switch__text">切换视图</span>
-            <span class="material-symbols-outlined icon-12">expand_more</span>
-          </button>
-          <transition name="pop">
-            <div v-if="viewerMenuOpen" class="popmenu popmenu--right popmenu--wide" @click.stop>
-              <div class="popmenu__label">用以下查看器打开</div>
-              <button v-for="v in compatibleViewers" :key="v.id" class="popmenu__item" type="button"
-                :class="{ 'is-active': activeViewer.id === v.id }" @click="forceViewer(v)">
-                <span class="material-symbols-outlined">{{ v.icon || 'article' }}</span>
-                <span class="flex-1">{{ v.name }}<small v-if="v.plugin"> · 插件</small></span>
-                <span class="check" v-if="activeViewer.id === v.id">check</span>
-              </button>
+<div class="shell" v-if="root" :class="{ 'is-collapsed': !sidebarOpen }" :style="{ '--sidebar-w': sidebarWidth + 'px' }">
+  <!-- Left column: its own bar sits above the tree. Resizing only changes this column. -->
+  <div class="shell__side">
+    <header class="appbar appbar--side">
+      <div class="appbar__col" :class="{ 'is-collapsed': !sidebarOpen }">
+            <div class="brand" @click="goHome" role="button" tabindex="0" title="回到文件夹概览" @keydown.enter="goHome">
+              <span class="brand__mark" aria-hidden="true">
+                <svg viewBox="0 0 28 28" fill="none">
+                  <path d="M7.5 4.75h9.1L21 9.15v14.1H7.5V4.75Z" stroke="currentColor" stroke-width="1.4"/>
+                  <path d="M16.4 4.9v4.4h4.35" stroke="currentColor" stroke-width="1.4"/>
+                  <path d="M11 13.2h6.2M11 16.4h6.2M11 19.6h3.8" stroke="currentColor" stroke-width="1.2" opacity=".48"/>
+                </svg>
+              </span>
+              <span class="brand__text">
+                <span class="brand__name">Folio</span>
+                <span class="brand__tag">folder reader</span>
+              </span>
             </div>
-          </transition>
-        </div>
-        <button v-if="activeFile" class="icon-btn" type="button" @click="downloadActive" title="下载原文件" aria-label="下载原文件">
-          <span class="material-symbols-outlined">download</span>
-        </button>
-        <!-- 打开文件夹已挪到左侧文件夹下拉里，这里先隐藏，保留代码便于恢复。 -->
-        <button v-if="false" class="btn btn--ink appbar__open" type="button" @click="pickFolder">
-          <span class="material-symbols-outlined icon-16">drive_folder_upload</span>
-          <span class="appbar__open-label">打开文件夹</span>
-        </button>
-        <button v-if="root" class="icon-btn" type="button" @click="sidebarOpen = !sidebarOpen" :title="sidebarOpen ? '收起文件目录' : '显示文件目录'" :aria-label="sidebarOpen ? '收起文件目录' : '显示文件目录'" :aria-pressed="sidebarOpen">
-          <span class="material-symbols-outlined">side_navigation</span>
-        </button>
-        <!-- 右侧页面目录开关放在最右端，和它控制的面板同侧。 -->
-        <button v-if="activeFile && outline.length" class="icon-btn" type="button" @click="tocOpen = !tocOpen"
-          :title="tocOpen ? '收起右侧目录' : '显示右侧目录'" :aria-label="tocOpen ? '收起右侧目录' : '显示右侧目录'"
-          :aria-pressed="tocOpen">
-          <span class="material-symbols-outlined">{{ tocOpen ? 'right_panel_close' : 'right_panel_open' }}</span>
-        </button>
-      </div>
-    </header>
 
-    <!-- ============ 主体 ============ -->
-    <div class="shell" v-if="root">
-      <aside class="sidebar" :class="{ 'is-open': sidebarOpen, 'is-closed': !sidebarOpen }" :style="{ width: sidebarWidth + 'px' }">
-        <div class="sidebar__head">
-          <button class="folder-card" type="button" @click="showOverview" title="文件夹概览">
-            <span class="folder-card__icon">
-              <span class="material-symbols-outlined">folder</span>
-            </span>
-            <span class="folder-card__text">
-              <span class="folder-card__name">{{ root.name }}</span>
-              <span class="folder-card__meta">{{ fileCount }} 个文件 · {{ folderCount }} 个目录</span>
-            </span>
-            <span class="material-symbols-outlined folder-card__arrow">dashboard</span>
-          </button>
-          <button class="icon-btn icon-btn--sm" type="button" @click="pickFolder" title="更换文件夹" aria-label="更换文件夹">
-            <span class="material-symbols-outlined">swap_horiz</span>
-          </button>
-        </div>
-
-        <div class="sidebar__search">
-          <span class="material-symbols-outlined">search</span>
-          <input ref="filterInput" v-model="filter" type="text" placeholder="筛选文件名…" spellcheck="false" @keydown.esc="filter = ''">
-          <button v-if="filter" class="sidebar__clear" type="button" @click="filter = ''" title="清除筛选">
-            <span class="material-symbols-outlined">close</span>
-          </button>
-          <kbd v-else>/</kbd>
-        </div>
-
-        <div class="sidebar__scroll" ref="treeScroll" role="tree" aria-label="文件目录">
-          <file-node v-for="node in visibleTree" :key="node.path" :node="node" :depth="0"
-            :active-path="activePath" :expanded="expanded" :query="filter.trim()" :force-open="!!filter.trim()"
-            :menu-path="nodeMenu && nodeMenu.node.path" :pending="dirLoading" :dirty="dirtyMap" @open="openFile" @toggle="toggleFolder"
-            @menu="openNodeMenu($event.event, $event.node)"></file-node>
-          <div v-if="!visibleTree.length" class="sidebar__empty">
-            <span class="material-symbols-outlined">search_off</span>
-            <span>没有找到“{{ filter }}”</span>
-            <button class="btn btn--ghost btn--tiny" type="button" @click="filter = ''">清除筛选</button>
-          </div>
-        </div>
-
-        <div class="sidebar__foot">
-          <div class="index-state" v-if="indexState.running || indexEntries.length">
-            <span class="index-state__dot" :class="{ 'is-running': indexState.running }"></span>
-            <span class="flex-1 truncate">{{ indexState.running ? '后台索引中 · ' + indexState.scanned.toLocaleString() : indexEntries.length.toLocaleString() + ' 个文件可搜索' }}</span>
-            <span class="index-state__dirs" v-if="indexState.running">{{ indexState.dirs.toLocaleString() }} 目录</span>
-          </div>
-          <div class="side-actions">
-            <button class="icon-btn" type="button" @click="openPalette"
-              :title="isMac ? '搜索文件  ⌘K' : '搜索文件  Ctrl K'" aria-label="搜索文件">
-              <span class="material-symbols-outlined">search</span>
-            </button>
-            <button class="icon-btn" type="button" @click="reloadFolder" title="重新读取文件夹" aria-label="重新读取文件夹">
-              <span class="material-symbols-outlined">refresh</span>
-            </button>
-            <button class="icon-btn" type="button" @click="revealActiveFile" title="定位当前文件" aria-label="定位当前文件">
-              <span class="material-symbols-outlined">my_location</span>
-            </button>
-            <button class="icon-btn" type="button" @click="showOverview" title="文件夹概览" aria-label="文件夹概览">
-              <span class="material-symbols-outlined">dashboard</span>
-            </button>
-            <button class="icon-btn" type="button" @click="openPlugins" title="查看器与插件" aria-label="查看器与插件">
-              <span class="material-symbols-outlined">extension</span>
-              <span class="icon-btn__dot" v-if="pendingPlugins.length" :title="pendingPlugins.length + ' 个可安装插件'"></span>
-            </button>
-            <button class="icon-btn" type="button" @click="openShortcuts" title="快捷键" aria-label="快捷键">
-              <span class="material-symbols-outlined">keyboard</span>
-            </button>
-            <button class="icon-btn" type="button" @click="toggleTheme" :title="theme === 'dark' ? '切换到浅色' : '切换到深色'" aria-label="切换主题">
-              <span class="material-symbols-outlined">{{ theme === 'dark' ? 'light_mode' : 'dark_mode' }}</span>
-            </button>
-            <button class="icon-btn" type="button" @click="openSettings()" title="设置" aria-label="设置">
-              <span class="material-symbols-outlined">tune</span>
-            </button>
-            <span class="side-actions__spacer"></span>
-            <div class="menu-anchor">
-              <button class="icon-btn" type="button" @click.stop="toggleMenu" title="更多选项" aria-label="更多选项" :aria-expanded="menuOpen">
-                <span class="material-symbols-outlined">more_horiz</span>
+            <div v-if="root" class="menu-anchor">
+              <button class="appbar__folder appbar__folder--button" type="button" @click.stop="toggleRecentMenu" :aria-expanded="recentMenuOpen" :title="root.name + ' · 点击切换历史文件夹'">
+                <span class="material-symbols-outlined icon-14">folder_open</span>
+                <span class="truncate">{{ root.name }}</span>
+                <span class="material-symbols-outlined icon-12">expand_more</span>
               </button>
               <transition name="pop">
-                <div v-if="menuOpen" class="popmenu popmenu--left side-menu" @click.stop>
-                  <div class="popmenu__label">视图</div>
-                  <button v-if="activeFile" class="popmenu__item" type="button" @click="toggleToc">
-                    <span class="material-symbols-outlined">toc</span>
-                    <span class="flex-1">页面目录</span>
-                    <span class="check" v-if="tocOpen">check</span>
-                  </button>
-                  <button class="popmenu__item" type="button" @click="toggleHidden">
-                    <span class="material-symbols-outlined">visibility</span>
-                    <span class="flex-1">显示隐藏文件</span>
-                    <span class="check" v-if="showHidden">check</span>
-                  </button>
-                  <button class="popmenu__item" type="button" @click="toggleSkipHeavy">
-                    <span class="material-symbols-outlined">filter_alt</span>
-                    <span class="flex-1">忽略 node_modules</span>
-                    <span class="check" v-if="skipHeavy">check</span>
-                  </button>
+                <div v-if="recentMenuOpen" class="popmenu popmenu--wide" @click.stop>
+                  <folder-menu :entries="recentFolders" :current="root.name" @pick="openRecent" @remove="removeRecent" @browse="pickFolder"></folder-menu>
                 </div>
               </transition>
             </div>
-          </div>
-          <div class="privacy-note">
-            <span class="privacy-note__dot"></span>
-            文件只在本地读取
-          </div>
-        </div>
-        <div class="splitter" @pointerdown.prevent="startResize" title="拖动调整侧栏宽度" @dblclick="resetSidebarWidth"></div>
-      </aside>
-
-      <div v-if="sidebarOpen" class="scrim" @click="sidebarOpen = false"></div>
-
-      <main class="workspace">
-        <!-- 文档视图 -->
-        <template v-if="activeFile">
-
-          <div class="tabbar" v-if="tabs.length">
-            <div class="tabbar__scroll" @wheel="onTabWheel">
-              <button v-for="tab in tabs" :key="tab.path" type="button" class="tab"
-                :class="{ 'is-active': activeFile && activeFile.path === tab.path }"
-                :title="tab.path" @click="activateTab(tab.path)"
-                @auxclick.middle.prevent="closeTab(tab.path)"
-                @contextmenu.prevent.stop="openTabMenu($event, tab)">
-                <span class="material-symbols-outlined tab__icon">{{ fileIcon(tab) }}</span>
-                <span class="tab__name">{{ tab.name }}</span>
-                <span v-if="isDirty(tab.path)" class="tab__dirty" title="未保存"></span>
-                <span class="tab__close material-symbols-outlined" @click.stop="closeTab(tab.path)" title="关闭">close</span>
+            <button v-if="!sidebarOpen" class="icon-btn appbar__rail-toggle" type="button" @click="sidebarOpen = true"
+              title="显示文件目录" aria-label="显示文件目录">
+              <span class="material-symbols-outlined">side_navigation</span>
+            </button>
+            </div>
+    </header>
+    <aside class="sidebar" :class="{ 'is-open': sidebarOpen, 'is-closed': !sidebarOpen }">
+            <div class="sidebar__head">
+              <button class="folder-card" type="button" @click="showOverview" title="文件夹概览">
+                <span class="folder-card__icon">
+                  <span class="material-symbols-outlined">folder</span>
+                </span>
+                <span class="folder-card__text">
+                  <span class="folder-card__name">{{ root.name }}</span>
+                  <span class="folder-card__meta">{{ fileCount }} 个文件 · {{ folderCount }} 个目录</span>
+                </span>
+                <span class="material-symbols-outlined folder-card__arrow">dashboard</span>
+              </button>
+              <button class="icon-btn icon-btn--sm" type="button" @click="pickFolder" title="更换文件夹" aria-label="更换文件夹">
+                <span class="material-symbols-outlined">swap_horiz</span>
               </button>
             </div>
-          <button class="tabbar__more" type="button" @click="closeAllTabs" title="关闭全部标签" aria-label="关闭全部标签">
-            <span class="material-symbols-outlined">cancel_presentation</span>
-            </button>
-          </div>
-          <div v-if="tabMenu" class="tabmenu" :style="{ left: tabMenu.x + 'px', top: tabMenu.y + 'px' }" @click.stop>
-            <button class="popmenu__item" type="button" @click="tabMenuAction('close')"><span class="material-symbols-outlined">close</span><span class="flex-1">关闭</span></button>
-<button class="popmenu__item" type="button" @click="tabMenuAction('others')"><span class="material-symbols-outlined">close</span><span class="flex-1">关闭其他</span></button>
-<button class="popmenu__item" type="button" @click="tabMenuAction('all')"><span class="material-symbols-outlined">cancel_presentation</span><span class="flex-1">关闭全部</span></button>
-            <div class="popmenu__sep"></div>
-            <button class="popmenu__item" type="button" @click="tabMenuAction('copy')"><span class="material-symbols-outlined">content_copy</span><span class="flex-1">复制相对地址</span></button>
-            <button class="popmenu__item" type="button" @click="tabMenuAction('download')"><span class="material-symbols-outlined">download</span><span class="flex-1">下载文件</span></button>
-          </div>
 
+            <div class="sidebar__search">
+              <span class="material-symbols-outlined">search</span>
+              <input ref="filterInput" v-model="filter" type="text" placeholder="筛选文件名…" spellcheck="false" @keydown.esc="filter = ''">
+              <button v-if="filter" class="sidebar__clear" type="button" @click="filter = ''" title="清除筛选">
+                <span class="material-symbols-outlined">close</span>
+              </button>
+              <kbd v-else>/</kbd>
+            </div>
 
-          <div class="progress-rail" aria-hidden="true"><span :style="{ width: readProgress + '%' }"></span></div>
-
-          <div class="docbody" :class="{ 'with-toc': tocOpen && outline.length && !previewFullscreen, 'is-fullbleed': previewFullscreen }">
-            <div ref="previewScroll" class="docscroll" @scroll.passive="onScroll">
-              <div v-if="viewerLoading" class="viewer-loading">
-                <div class="skeleton skeleton--title"></div>
-                <div class="skeleton" style="width: 92%"></div>
-                <div class="skeleton" style="width: 84%"></div>
-                <div class="skeleton" style="width: 64%"></div>
-              </div>
-              <div v-show="!viewerLoading" ref="viewerHost" class="viewer-stage" :class="{ 'is-fullbleed': previewFullscreen }"></div>
-              <div v-if="viewerError" class="viewer-error">
-                <span class="material-symbols-outlined">error</span>
-                <h3>这个文件没能打开</h3>
-                <p>{{ viewerError }}</p>
-                <div class="viewer-error__actions">
-                  <button class="btn btn--ink btn--small" type="button" @click="openAsText">用文本查看</button>
-                  <button class="btn btn--ghost btn--small" type="button" @click="downloadActive">下载文件</button>
-                </div>
-              </div>
-              <div class="doc-end" v-if="!viewerError && !viewerLoading && !previewFullscreen">
-                <span class="doc-end__line"></span>
-                <span>{{ activeFile.name }}</span>
-                <span class="doc-end__line"></span>
+            <div class="sidebar__scroll" ref="treeScroll" role="tree" aria-label="文件目录">
+              <file-node v-for="node in visibleTree" :key="node.path" :node="node" :depth="0"
+                :active-path="activePath" :expanded="expanded" :query="filter.trim()" :force-open="!!filter.trim()"
+                :menu-path="nodeMenu && nodeMenu.node.path" :pending="dirLoading" :dirty="dirtyMap" @open="openFile" @toggle="toggleFolder"
+                @menu="openNodeMenu($event.event, $event.node)"></file-node>
+              <div v-if="!visibleTree.length" class="sidebar__empty">
+                <span class="material-symbols-outlined">search_off</span>
+                <span>没有找到“{{ filter }}”</span>
+                <button class="btn btn--ghost btn--tiny" type="button" @click="filter = ''">清除筛选</button>
               </div>
             </div>
 
-            <aside v-if="tocOpen && outline.length" class="toc" aria-label="页面目录">
-              <div class="toc__head">
-                <span>本页目录</span>
-                <button class="icon-btn icon-btn--xs" type="button" @click="tocOpen = false" title="收起目录" aria-label="收起目录">
-                  <span class="material-symbols-outlined">right_panel_close</span>
+            <div class="sidebar__foot">
+              <div class="index-state" v-if="indexState.running || indexEntries.length">
+                <span class="index-state__dot" :class="{ 'is-running': indexState.running }"></span>
+                <span class="flex-1 truncate">{{ indexState.running ? '后台索引中 · ' + indexState.scanned.toLocaleString() : indexEntries.length.toLocaleString() + ' 个文件可搜索' }}</span>
+                <span class="index-state__dirs" v-if="indexState.running">{{ indexState.dirs.toLocaleString() }} 目录</span>
+              </div>
+              <div class="side-actions">
+                <button class="icon-btn" type="button" @click="openPalette"
+                  :title="isMac ? '搜索文件  ⌘K' : '搜索文件  Ctrl K'" aria-label="搜索文件">
+                  <span class="material-symbols-outlined">search</span>
+                </button>
+                <button class="icon-btn" type="button" @click="reloadFolder" title="重新读取文件夹" aria-label="重新读取文件夹">
+                  <span class="material-symbols-outlined">refresh</span>
+                </button>
+                <button class="icon-btn" type="button" @click="revealActiveFile" title="定位当前文件" aria-label="定位当前文件">
+                  <span class="material-symbols-outlined">my_location</span>
+                </button>
+                <button class="icon-btn" type="button" @click="showOverview" title="文件夹概览" aria-label="文件夹概览">
+                  <span class="material-symbols-outlined">dashboard</span>
+                </button>
+                <button class="icon-btn" type="button" @click="openPlugins" title="查看器与插件" aria-label="查看器与插件">
+                  <span class="material-symbols-outlined">extension</span>
+                  <span class="icon-btn__dot" v-if="pendingPlugins.length" :title="pendingPlugins.length + ' 个可安装插件'"></span>
+                </button>
+                <button class="icon-btn" type="button" @click="openShortcuts" title="快捷键" aria-label="快捷键">
+                  <span class="material-symbols-outlined">keyboard</span>
+                </button>
+                <button class="icon-btn" type="button" @click="toggleTheme" :title="theme === 'dark' ? '切换到浅色' : '切换到深色'" aria-label="切换主题">
+                  <span class="material-symbols-outlined">{{ theme === 'dark' ? 'light_mode' : 'dark_mode' }}</span>
+                </button>
+                <button class="icon-btn" type="button" @click="openSettings()" title="设置" aria-label="设置">
+                  <span class="material-symbols-outlined">tune</span>
+                </button>
+                <span class="side-actions__spacer"></span>
+                <div class="menu-anchor">
+                  <button class="icon-btn" type="button" @click.stop="toggleMenu" title="更多选项" aria-label="更多选项" :aria-expanded="menuOpen">
+                    <span class="material-symbols-outlined">more_horiz</span>
+                  </button>
+                  <transition name="pop">
+                    <div v-if="menuOpen" class="popmenu popmenu--left side-menu" @click.stop>
+                      <div class="popmenu__label">视图</div>
+                      <button v-if="activeFile" class="popmenu__item" type="button" @click="toggleToc">
+                        <span class="material-symbols-outlined">toc</span>
+                        <span class="flex-1">页面目录</span>
+                        <span class="check" v-if="tocOpen">check</span>
+                      </button>
+                      <button class="popmenu__item" type="button" @click="toggleHidden">
+                        <span class="material-symbols-outlined">visibility</span>
+                        <span class="flex-1">显示隐藏文件</span>
+                        <span class="check" v-if="showHidden">check</span>
+                      </button>
+                      <button class="popmenu__item" type="button" @click="toggleSkipHeavy">
+                        <span class="material-symbols-outlined">filter_alt</span>
+                        <span class="flex-1">忽略 node_modules</span>
+                        <span class="check" v-if="skipHeavy">check</span>
+                      </button>
+                    </div>
+                  </transition>
+                </div>
+              </div>
+              <div class="privacy-note">
+                <span class="privacy-note__dot"></span>
+                文件只在本地读取
+              </div>
+            </div>
+            <div class="splitter" @pointerdown.prevent="startResize" title="拖动调整侧栏宽度" @dblclick="resetSidebarWidth"></div>
+          </aside>
+
+
+  </div>
+
+  <!-- Right column: document bar + tabs + viewer fill whatever is left. -->
+  <div class="shell__main">
+    <!-- While dragging the splitter this sheet sits over the document so an
+         iframe preview can never swallow the pointer. -->
+    <div v-if="resizing" class="resize-shield" aria-hidden="true"></div>
+    <header class="appbar appbar--doc">
+      <div class="appbar__main">
+              <template v-if="root">
+                <div class="crumbs" aria-label="当前位置">
+                  <button class="crumb crumb--root" type="button" @click="showOverview" :title="root.name">
+                    <span class="material-symbols-outlined icon-13">folder</span>{{ root.name }}
+                  </button>
+                  <template v-if="activeFile" v-for="(part, i) in pathParts" :key="i">
+                    <span class="crumb__sep">/</span>
+                    <button v-if="i < pathParts.length - 1" class="crumb" type="button" @click="revealFolder(part.path)" :title="part.path">
+                      {{ part.name }}
+                    </button>
+                    <span v-else class="crumb crumb--current" :title="activePath">{{ part.name }}</span>
+                  </template>
+                </div>
+                <span v-if="activeFile" class="viewer-tag"><span class="material-symbols-outlined icon-12">{{ activeViewer.icon || 'article' }}</span>{{ activeViewer.name }}</span>
+                <span v-if="activeFile" class="docmeta">{{ formatSize(activeFile.size) }} · {{ formatDate(activeFile.lastModified) }}</span>
+              </template>
+
+              <span class="appbar__spacer"></span>
+
+              <span v-if="indexState.running" class="appbar__index" :title="indexState.dirs.toLocaleString() + ' 个目录'" role="status">
+                <span class="appbar__index-dot"></span>
+                <span>{{ indexState.scanned.toLocaleString() }}</span>
+              </span>
+
+              <div v-if="activeFile" ref="viewerTools" class="viewer-tools"></div>
+              <button v-for="action in (activeFile ? viewerActions : [])" :key="action.id" class="icon-btn" type="button"
+                @click="runViewerAction(action)" :title="action.label" :aria-label="action.label">
+                <span class="material-symbols-outlined">{{ action.icon }}</span>
+              </button>
+              <span v-if="activeFile" class="action-sep"></span>
+              <div v-if="activeFile" class="menu-anchor">
+                <button class="btn btn--ghost btn--small view-switch" type="button" @click.stop="toggleViewerMenu" :aria-expanded="viewerMenuOpen">
+                  <span class="material-symbols-outlined icon-14">visibility</span>
+                  <span class="view-switch__text">切换视图</span>
+                  <span class="material-symbols-outlined icon-12">expand_more</span>
+                </button>
+                <transition name="pop">
+                  <div v-if="viewerMenuOpen" class="popmenu popmenu--right popmenu--wide" @click.stop>
+                    <div class="popmenu__label">用以下查看器打开</div>
+                    <button v-for="v in compatibleViewers" :key="v.id" class="popmenu__item" type="button"
+                      :class="{ 'is-active': activeViewer.id === v.id }" @click="forceViewer(v)">
+                      <span class="material-symbols-outlined">{{ v.icon || 'article' }}</span>
+                      <span class="flex-1">{{ v.name }}<small v-if="v.plugin"> · 插件</small></span>
+                      <span class="check" v-if="activeViewer.id === v.id">check</span>
+                    </button>
+                  </div>
+                </transition>
+              </div>
+              <button v-if="activeFile" class="icon-btn" type="button" @click="downloadActive" title="下载原文件" aria-label="下载原文件">
+                <span class="material-symbols-outlined">download</span>
+              </button>
+              <!-- 打开文件夹已挪到左侧文件夹下拉里，这里先隐藏，保留代码便于恢复。 -->
+              <button v-if="false" class="btn btn--ink appbar__open" type="button" @click="pickFolder">
+                <span class="material-symbols-outlined icon-16">drive_folder_upload</span>
+                <span class="appbar__open-label">打开文件夹</span>
+              </button>
+              <button v-if="root" class="icon-btn" type="button" @click="sidebarOpen = !sidebarOpen" :title="sidebarOpen ? '收起文件目录' : '显示文件目录'" :aria-label="sidebarOpen ? '收起文件目录' : '显示文件目录'" :aria-pressed="sidebarOpen">
+                <span class="material-symbols-outlined">side_navigation</span>
+              </button>
+              <!-- 右侧页面目录开关放在最右端，和它控制的面板同侧。 -->
+              <button v-if="activeFile && outline.length" class="icon-btn" type="button" @click="tocOpen = !tocOpen"
+                :title="tocOpen ? '收起右侧目录' : '显示右侧目录'" :aria-label="tocOpen ? '收起右侧目录' : '显示右侧目录'"
+                :aria-pressed="tocOpen">
+                <span class="material-symbols-outlined">{{ tocOpen ? 'right_panel_close' : 'right_panel_open' }}</span>
+              </button>
+            </div>
+    </header>
+    <div v-if="sidebarOpen" class="scrim" @click="sidebarOpen = false"></div>
+          <main class="workspace">
+            <!-- 文档视图 -->
+            <template v-if="activeFile">
+
+              <div class="tabbar" v-if="tabs.length">
+                <div class="tabbar__scroll" @wheel="onTabWheel">
+                  <button v-for="tab in tabs" :key="tab.path" type="button" class="tab"
+                    :class="{ 'is-active': activeFile && activeFile.path === tab.path }"
+                    :title="tab.path" @click="activateTab(tab.path)"
+                    @auxclick.middle.prevent="closeTab(tab.path)"
+                    @contextmenu.prevent.stop="openTabMenu($event, tab)">
+                    <span class="material-symbols-outlined tab__icon">{{ fileIcon(tab) }}</span>
+                    <span class="tab__name">{{ tab.name }}</span>
+                    <span v-if="isDirty(tab.path)" class="tab__dirty" title="未保存"></span>
+                    <span class="tab__close material-symbols-outlined" @click.stop="closeTab(tab.path)" title="关闭">close</span>
+                  </button>
+                </div>
+              <button class="tabbar__more" type="button" @click="closeAllTabs" title="关闭全部标签" aria-label="关闭全部标签">
+                <span class="material-symbols-outlined">cancel_presentation</span>
                 </button>
               </div>
-              <nav class="toc__nav">
-                <button v-for="item in outline" :key="item.id" type="button" class="toc__item"
-                  :class="['toc__item--h' + item.level, { 'is-active': activeHeading === item.id }]"
-                  @click="scrollToHeading(item.id)">{{ item.text }}</button>
-              </nav>
-              <div class="toc__meta">
-                <div class="toc__meta-row"><span>查看器</span><span>{{ activeViewer.name }}</span></div>
-                <div class="toc__meta-row"><span>大小</span><span>{{ formatSize(activeFile.size) }}</span></div>
-                <div class="toc__meta-row"><span>修改</span><span>{{ formatDate(activeFile.lastModified) }}</span></div>
-                <button class="toc__copy" type="button" @click="copyPath">
-                  <span class="material-symbols-outlined icon-12">content_copy</span>复制相对路径
-                </button>
+              <div v-if="tabMenu" class="tabmenu" :style="{ left: tabMenu.x + 'px', top: tabMenu.y + 'px' }" @click.stop>
+                <button class="popmenu__item" type="button" @click="tabMenuAction('close')"><span class="material-symbols-outlined">close</span><span class="flex-1">关闭</span></button>
+    <button class="popmenu__item" type="button" @click="tabMenuAction('others')"><span class="material-symbols-outlined">close</span><span class="flex-1">关闭其他</span></button>
+    <button class="popmenu__item" type="button" @click="tabMenuAction('all')"><span class="material-symbols-outlined">cancel_presentation</span><span class="flex-1">关闭全部</span></button>
+                <div class="popmenu__sep"></div>
+                <button class="popmenu__item" type="button" @click="tabMenuAction('copy')"><span class="material-symbols-outlined">content_copy</span><span class="flex-1">复制相对地址</span></button>
+                <button class="popmenu__item" type="button" @click="tabMenuAction('download')"><span class="material-symbols-outlined">download</span><span class="flex-1">下载文件</span></button>
               </div>
-            </aside>
-          </div>
-        </template>
 
-        <!-- 文件夹概览 -->
-        <div v-else class="overview-scroll">
-          <div class="overview">
-            <header class="overview__head">
-              <div>
-                <div class="eyebrow">COLLECTION</div>
-                <h1 class="overview__title">{{ root.name }}</h1>
-                <p class="overview__sub">从左侧选择文件开始阅读，或使用 <kbd>{{ isMac ? '⌘' : 'Ctrl' }} K</kbd> 搜索。</p>
-              </div>
-              <div class="overview__head-actions">
-                <button class="btn btn--ghost" type="button" @click="openPlugins"><span class="material-symbols-outlined icon-16">extension</span>查看器</button>
-                <button class="btn btn--ink" type="button" @click="pickFolder"><span class="material-symbols-outlined icon-16">folder_open</span>更换文件夹</button>
-              </div>
-            </header>
 
-            <div class="stat-grid">
-              <div class="stat-card">
-                <span class="stat-card__label">文件总数</span>
-                <strong class="stat-card__value">{{ fileCount }}</strong>
-                <span class="stat-card__hint">分布在 {{ folderCount }} 个目录</span>
-              </div>
-              <div class="stat-card">
-                <span class="stat-card__label">占用空间</span>
-                <strong class="stat-card__value">{{ formatSize(totalSize) }}</strong>
-                <span class="stat-card__hint">仅统计本地文件大小</span>
-              </div>
-              <div class="stat-card stat-card--wide">
-                <span class="stat-card__label">文件构成</span>
-                <div class="type-stats">
-                  <div v-for="t in typeStats" :key="t.kind" class="type-stat" :title="t.label + ' · ' + t.count + ' 个文件'">
-                    <span class="type-stat__label">{{ t.label }}</span>
-                    <span class="type-stat__track"><span class="type-stat__fill" :class="'type-stat__fill--' + t.kind" :style="{ width: t.percent + '%' }"></span></span>
-                    <span class="type-stat__count">{{ t.count }}</span>
+              <div class="progress-rail" aria-hidden="true"><span :style="{ width: readProgress + '%' }"></span></div>
+
+              <div class="docbody" :class="{ 'with-toc': tocOpen && outline.length && !previewFullscreen, 'is-fullbleed': previewFullscreen }">
+                <div ref="previewScroll" class="docscroll" @scroll.passive="onScroll">
+                  <div v-if="viewerLoading" class="viewer-loading">
+                    <div class="skeleton skeleton--title"></div>
+                    <div class="skeleton" style="width: 92%"></div>
+                    <div class="skeleton" style="width: 84%"></div>
+                    <div class="skeleton" style="width: 64%"></div>
+                  </div>
+                  <div v-show="!viewerLoading" ref="viewerHost" class="viewer-stage" :class="{ 'is-fullbleed': previewFullscreen }"></div>
+                  <div v-if="viewerError" class="viewer-error">
+                    <span class="material-symbols-outlined">error</span>
+                    <h3>这个文件没能打开</h3>
+                    <p>{{ viewerError }}</p>
+                    <div class="viewer-error__actions">
+                      <button class="btn btn--ink btn--small" type="button" @click="openAsText"><span class="material-symbols-outlined icon-14">code</span>用代码视图打开</button>
+                      <button class="btn btn--ghost btn--small" type="button" @click="downloadActive">下载文件</button>
+                    </div>
+                  </div>
+                  <div class="doc-end" v-if="!viewerError && !viewerLoading && !previewFullscreen">
+                    <span class="doc-end__line"></span>
+                    <span>{{ activeFile.name }}</span>
+                    <span class="doc-end__line"></span>
                   </div>
                 </div>
+
+                <aside v-if="tocOpen && outline.length" class="toc" aria-label="页面目录">
+                  <div class="toc__head">
+                    <span>本页目录</span>
+                    <button class="icon-btn icon-btn--xs" type="button" @click="tocOpen = false" title="收起目录" aria-label="收起目录">
+                      <span class="material-symbols-outlined">right_panel_close</span>
+                    </button>
+                  </div>
+                  <nav class="toc__nav">
+                    <button v-for="item in outline" :key="item.id" type="button" class="toc__item"
+                      :class="['toc__item--h' + item.level, { 'is-active': activeHeading === item.id }]"
+                      @click="scrollToHeading(item.id)">{{ item.text }}</button>
+                  </nav>
+                  <div class="toc__meta">
+                    <div class="toc__meta-row"><span>查看器</span><span>{{ activeViewer.name }}</span></div>
+                    <div class="toc__meta-row"><span>大小</span><span>{{ formatSize(activeFile.size) }}</span></div>
+                    <div class="toc__meta-row"><span>修改</span><span>{{ formatDate(activeFile.lastModified) }}</span></div>
+                    <button class="toc__copy" type="button" @click="copyPath">
+                      <span class="material-symbols-outlined icon-12">content_copy</span>复制相对路径
+                    </button>
+                  </div>
+                </aside>
+              </div>
+            </template>
+
+            <!-- 文件夹概览 -->
+            <div v-else class="overview-scroll">
+              <div class="overview">
+                <header class="overview__head">
+                  <div>
+                    <div class="eyebrow">COLLECTION</div>
+                    <h1 class="overview__title">{{ root.name }}</h1>
+                    <p class="overview__sub">从左侧选择文件开始阅读，或使用 <kbd>{{ isMac ? '⌘' : 'Ctrl' }} K</kbd> 搜索。</p>
+                  </div>
+                  <div class="overview__head-actions">
+                    <button class="btn btn--ghost" type="button" @click="openPlugins"><span class="material-symbols-outlined icon-16">extension</span>查看器</button>
+                    <button class="btn btn--ink" type="button" @click="pickFolder"><span class="material-symbols-outlined icon-16">folder_open</span>更换文件夹</button>
+                  </div>
+                </header>
+
+                <div class="stat-grid">
+                  <div class="stat-card">
+                    <span class="stat-card__label">文件总数</span>
+                    <strong class="stat-card__value">{{ fileCount }}</strong>
+                    <span class="stat-card__hint">分布在 {{ folderCount }} 个目录</span>
+                  </div>
+                  <div class="stat-card">
+                    <span class="stat-card__label">占用空间</span>
+                    <strong class="stat-card__value">{{ formatSize(totalSize) }}</strong>
+                    <span class="stat-card__hint">仅统计本地文件大小</span>
+                  </div>
+                  <div class="stat-card stat-card--wide">
+                    <span class="stat-card__label">文件构成</span>
+                    <div class="type-stats">
+                      <div v-for="t in typeStats" :key="t.kind" class="type-stat" :title="t.label + ' · ' + t.count + ' 个文件'">
+                        <span class="type-stat__label">{{ t.label }}</span>
+                        <span class="type-stat__track"><span class="type-stat__fill" :class="'type-stat__fill--' + t.kind" :style="{ width: t.percent + '%' }"></span></span>
+                        <span class="type-stat__count">{{ t.count }}</span>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                <div class="overview__columns">
+                  <section class="panel">
+                    <div class="panel__head"><h2>最近修改</h2><span class="panel__hint">按时间排序</span></div>
+                    <div class="recent-list">
+                      <button v-for="f in recentFiles" :key="f.path" class="recent-item" type="button" @click="openPath(f.path)">
+                        <span class="fileglyph" :class="'fileglyph--' + fileKind(f)"><span class="material-symbols-outlined">{{ fileIcon(f) }}</span></span>
+                        <span class="recent-item__main">
+                          <span class="recent-item__name">{{ f.name }}</span>
+                          <span class="recent-item__path">{{ f.path }}</span>
+                        </span>
+                        <span class="recent-item__meta">{{ formatDate(f.lastModified) }}</span>
+                        <span class="material-symbols-outlined recent-item__arrow">arrow_outward</span>
+                      </button>
+                    </div>
+                  </section>
+
+                  <section class="panel">
+                    <div class="panel__head"><h2>从这里开始</h2><span class="panel__hint">快捷入口</span></div>
+                    <div class="quick-grid">
+                      <button class="quick-card" type="button" @click="openFirstMarkdown">
+                        <span class="quick-card__icon"><span class="material-symbols-outlined">description</span></span>
+                        <span><strong>第一篇文档</strong><small>{{ firstMarkdown ? firstMarkdown.path : '暂无 Markdown' }}</small></span>
+                      </button>
+                      <button class="quick-card" type="button" @click="openPalette">
+                        <span class="quick-card__icon"><span class="material-symbols-outlined">search</span></span>
+                        <span><strong>搜索文件</strong><small>按名字快速找到它</small></span>
+                      </button>
+                      <button class="quick-card" type="button" @click="openPlugins">
+                        <span class="quick-card__icon"><span class="material-symbols-outlined">extension</span></span>
+                        <span><strong>扩展查看器</strong><small>{{ viewers.length }} 个查看器已载入</small></span>
+                      </button>
+                      <button class="quick-card" type="button" @click="openShortcuts">
+                        <span class="quick-card__icon"><span class="material-symbols-outlined">keyboard</span></span>
+                        <span><strong>键盘快捷键</strong><small>读得更快一点</small></span>
+                      </button>
+                    </div>
+                  </section>
+                </div>
+
+                <footer class="overview__foot">
+                  <span class="privacy-note"><span class="privacy-note__dot"></span>所有解析都在本机浏览器内完成</span>
+                  <span class="mono-dim">FOLIO / {{ new Date().getFullYear() }}</span>
+                </footer>
               </div>
             </div>
-
-            <div class="overview__columns">
-              <section class="panel">
-                <div class="panel__head"><h2>最近修改</h2><span class="panel__hint">按时间排序</span></div>
-                <div class="recent-list">
-                  <button v-for="f in recentFiles" :key="f.path" class="recent-item" type="button" @click="openPath(f.path)">
-                    <span class="fileglyph" :class="'fileglyph--' + fileKind(f)"><span class="material-symbols-outlined">{{ fileIcon(f) }}</span></span>
-                    <span class="recent-item__main">
-                      <span class="recent-item__name">{{ f.name }}</span>
-                      <span class="recent-item__path">{{ f.path }}</span>
-                    </span>
-                    <span class="recent-item__meta">{{ formatDate(f.lastModified) }}</span>
-                    <span class="material-symbols-outlined recent-item__arrow">arrow_outward</span>
-                  </button>
-                </div>
-              </section>
-
-              <section class="panel">
-                <div class="panel__head"><h2>从这里开始</h2><span class="panel__hint">快捷入口</span></div>
-                <div class="quick-grid">
-                  <button class="quick-card" type="button" @click="openFirstMarkdown">
-                    <span class="quick-card__icon"><span class="material-symbols-outlined">description</span></span>
-                    <span><strong>第一篇文档</strong><small>{{ firstMarkdown ? firstMarkdown.path : '暂无 Markdown' }}</small></span>
-                  </button>
-                  <button class="quick-card" type="button" @click="openPalette">
-                    <span class="quick-card__icon"><span class="material-symbols-outlined">search</span></span>
-                    <span><strong>搜索文件</strong><small>按名字快速找到它</small></span>
-                  </button>
-                  <button class="quick-card" type="button" @click="openPlugins">
-                    <span class="quick-card__icon"><span class="material-symbols-outlined">extension</span></span>
-                    <span><strong>扩展查看器</strong><small>{{ viewers.length }} 个查看器已载入</small></span>
-                  </button>
-                  <button class="quick-card" type="button" @click="openShortcuts">
-                    <span class="quick-card__icon"><span class="material-symbols-outlined">keyboard</span></span>
-                    <span><strong>键盘快捷键</strong><small>读得更快一点</small></span>
-                  </button>
-                </div>
-              </section>
-            </div>
-
-            <footer class="overview__foot">
-              <span class="privacy-note"><span class="privacy-note__dot"></span>所有解析都在本机浏览器内完成</span>
-              <span class="mono-dim">FOLIO / {{ new Date().getFullYear() }}</span>
-            </footer>
-          </div>
+          </main>
         </div>
-      </main>
-    </div>
+</div>
 
-    <!-- ============ 欢迎页 ============ -->
+<!-- ============ 欢迎页 ============ -->
     <div v-else class="welcome">
       <div class="welcome__paper" aria-hidden="true"></div>
       <div class="welcome__inner">
@@ -451,7 +460,7 @@
               :aria-label="theme === 'dark' ? '切换到浅色' : '切换到深色'">
               <span class="material-symbols-outlined">{{ theme === 'dark' ? 'light_mode' : 'dark_mode' }}</span>
             </button>
-            <span class="welcome__version">v1.28</span>
+        <span class="welcome__version">v1.38</span>
           </span>
         </div>
 
@@ -771,3 +780,5 @@ Folio.viewers.register({
   <script type="module" src="assets/js/app.js"></script>
 </body>
 </html>
+
+

@@ -15,15 +15,28 @@ export function createZoomStage(options) {
   let scale = 1, tx = 0, ty = 0, rotation = 0, mirrored = false;
   let dragging = false, startX = 0, startY = 0, startTx = 0, startTy = 0;
   let observer = null;
+  /* Vector mode: instead of scaling the rasterised layer, the SVG (or the
+     element passed here) gets an explicit pixel size. The browser then
+     re-rasterises it at every zoom level, so lines and text stay sharp. */
+  let vectorTarget = null;
+  let vectorBase = { width: 0, height: 0 };
 
   const apply = () => {
-    content.style.transform = 'translate(' + tx + 'px,' + ty + 'px) rotate(' + rotation + 'deg) scaleX(' + (mirrored ? -1 : 1) + ') scale(' + scale + ')';
+    const mirror = mirrored ? -1 : 1;
+    if (vectorTarget && vectorBase.width > 0) {
+      /* Size drives the render; translate/rotate stay CSS, so panning works. */
+      content.style.transform = 'translate(' + tx + 'px,' + ty + 'px) rotate(' + rotation + 'deg) scaleX(' + mirror + ')';
+      vectorTarget.style.width = (vectorBase.width * scale) + 'px';
+      vectorTarget.style.height = (vectorBase.height * scale) + 'px';
+    } else {
+      content.style.transform = 'translate(' + tx + 'px,' + ty + 'px) rotate(' + rotation + 'deg) scaleX(' + mirror + ') scale(' + scale + ')';
+    }
     stage.dispatchEvent(new CustomEvent('zoomchange', { detail: { scale, rotation, mirrored } }));
   };
 
   const measure = () => ({
-    width: Math.max(1, content.offsetWidth || 1),
-    height: Math.max(1, content.offsetHeight || 1)
+    width: Math.max(1, vectorBase.width || content.offsetWidth || 1),
+    height: Math.max(1, vectorBase.height || content.offsetHeight || 1)
   });
 
   const fit = () => {
@@ -44,6 +57,8 @@ export function createZoomStage(options) {
     const px = clientX - rect.left - rect.width / 2;
     const py = clientY - rect.top - rect.height / 2;
     const ratio = bounded / scale;
+    /* Vector targets keep the pointer anchored too; new size rather than a
+       transform means the offset uses the same ratio maths. */
     tx = px - (px - tx) * ratio;
     ty = py - (py - ty) * ratio;
     scale = bounded;
@@ -96,8 +111,20 @@ export function createZoomStage(options) {
   if (opts.keyboard) document.addEventListener('keydown', onKey);
 
   const setContent = (node) => {
+    vectorTarget = null;
+    vectorBase = { width: 0, height: 0 };
     content.innerHTML = '';
     content.appendChild(node);
+  };
+  /* Register the node whose pixel size should follow the zoom factor. Its
+     current layout size is the 100% baseline. */
+  const setVector = (node, size) => {
+    vectorTarget = node || null;
+    const box = size || {};
+    const width = Number(box.width) || (node && node.offsetWidth) || 0;
+    const height = Number(box.height) || (node && node.offsetHeight) || 0;
+    vectorBase = { width, height };
+    if (vectorTarget) apply();
   };
   const setContentFit = (node) => {
     setContent(node);
@@ -120,7 +147,7 @@ export function createZoomStage(options) {
   };
 
   return {
-    stage, content, fit, reset, zoomIn, zoomOut, zoomAt, rotate, flip, setContent, setContentFit, destroy,
+    stage, content, fit, reset, zoomIn, zoomOut, zoomAt, rotate, flip, setContent, setContentFit, setVector, destroy,
     get scale() { return scale; }
   };
 }

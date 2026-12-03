@@ -62,7 +62,7 @@ const app = Vue.createApp({
       showHidden: false,
       skipHeavy: true,
       theme: 'light',
-      sidebarWidth: 286,
+    sidebarWidth: 312,
       resizing: false,
       sidebarOpen: true,
       menuOpen: false,
@@ -223,7 +223,7 @@ const app = Vue.createApp({
     this.theme = localStorage.getItem('folio.theme')
       || (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
     const width = Number(localStorage.getItem('folio.sidebarWidth'));
-    if (width >= 220 && width <= 480) this.sidebarWidth = width;
+    if (width >= 300 && width <= 620) this.sidebarWidth = width;
     this.skipHeavy = localStorage.getItem('folio.skipHeavy') !== 'false';
     this.showHidden = localStorage.getItem('folio.showHidden') === 'true';
   },

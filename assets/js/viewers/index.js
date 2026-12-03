@@ -9,11 +9,14 @@ import { textViewer } from './text.js';
 import { fallbackViewer } from './fallback.js';
 import { createZoomStage, createZoomToolbar } from './zoom-stage.js';
 import { attachInfoChip, createInfoChip, setInfoChip } from '../components/info-chip.js';
+import { createEditor, loadMonaco, monacoTheme } from './monaco.js';
 
 export function registerBuiltins() {
   // Plain-script plugins (mermaid, db) reuse the same pan/zoom viewport.
   window.FolioZoomStage = { createZoomStage, createZoomToolbar };
   window.FolioInfoChip = { attachInfoChip, createInfoChip, setInfoChip };
+  /* Plugins that want a read-only code pane reuse the same Monaco setup. */
+  window.FolioMonaco = { createEditor, loadMonaco, monacoTheme };
   viewers.register({
     id: 'markdown', name: 'Markdown', icon: 'article',
     description: '标题目录、代码高亮、图片与相对链接',

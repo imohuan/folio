@@ -129,11 +129,14 @@
         if (svg) {
           svg.removeAttribute('height');
           svg.style.maxWidth = 'none';
-          svg.style.height = 'auto';
           const viewBox = (svg.getAttribute('viewBox') || '').split(/[\s,]+/).map(Number);
           if (viewBox.length === 4 && viewBox[2] > 0) {
             svg.setAttribute('width', String(viewBox[2]));
             svg.style.width = viewBox[2] + 'px';
+            svg.setAttribute('height', String(viewBox[3]));
+            /* Vector zoom: the SVG is redrawn at each size instead of being
+               stretched as a bitmap, so labels stay sharp when zoomed in. */
+            if (zoom && zoom.setVector) zoom.setVector(svg, { width: viewBox[2], height: viewBox[3] });
           }
         }
         stage.dispatchEvent(new CustomEvent('mermaid-rendered'));

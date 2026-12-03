@@ -3,3 +3,6 @@ Thumbs.db
 *.log
 shots/
 __pycache__/
+.codegraph/
+.cursor/
+_folio_cache/

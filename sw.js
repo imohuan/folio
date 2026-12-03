@@ -1,11 +1,12 @@
 /* Folio service worker — network first so edits show immediately; cache is offline fallback. */
 
-const VERSION = 'folio-v1.28.0';
+const VERSION = 'folio-v1.38.6';
 const SHELL = [
   './',
   './index.html',
   './manifest.webmanifest',
   './assets/styles.css',
+  './assets/viewers.css',
   './assets/pages.css',
   './assets/settings.css',
   './assets/dialog.css',
@@ -36,6 +37,8 @@ const SHELL = [
   './assets/js/viewers/monaco.js',
   './assets/js/viewers/image.js',
   './assets/js/viewers/svg.js',
+  './assets/js/viewers/svg-source.js',
+  './assets/js/viewers/svg-code-panel.js',
   './assets/js/viewers/media.js',
   './assets/js/viewers/pdf.js',
   './assets/js/viewers/text.js',
@@ -44,6 +47,10 @@ const SHELL = [
   './plugins/mermaid-viewer.js',
   './plugins/db-viewer.js',
   './plugins/db-menu.js',
+  './plugins/html-viewer.js',
+  './plugins/html-assets.js',
+  './plugins/html-console.js',
+  './plugins/html-cache.js',
   './plugins/plugins.json'
 ];
 

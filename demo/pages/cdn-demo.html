@@ -1,0 +1,444 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Folio · 响应式示例</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/source-serif-4@5.2.8/400.css">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/source-serif-4@5.2.8/400-italic.css">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/jetbrains-mono@5.2.8/400.css">
+  <style>
+    /* Same palette and type as the Folio welcome page, scoped to this demo. */
+    :root {
+      --paper: #f6f4ee;
+      --paper-deep: #efece4;
+      --surface: #fbfaf6;
+      --surface-raised: #ffffff;
+      --surface-sunken: #f1eee7;
+      --ink: #191813;
+      --ink-soft: #3d3a32;
+      --muted: #6f6a5e;
+      --faint: #979184;
+      --line: #e1ddd2;
+      --line-strong: #cec8ba;
+      --ok: #3f6b4f;
+      --serif: 'Source Serif 4', 'Iowan Old Style', Georgia, 'Songti SC', serif;
+      --mono: 'JetBrains Mono', 'SFMono-Regular', Consolas, monospace;
+      --sans: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif;
+    }
+
+    * { box-sizing: border-box; }
+
+    html { scroll-behavior: smooth; }
+
+    body {
+      margin: 0;
+      min-height: 100%;
+      background: var(--paper);
+      color: var(--ink);
+      font-family: var(--sans);
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* Faint ruled paper, like the welcome page. */
+    .paper {
+      position: fixed;
+      inset: 0;
+      background-image:
+        linear-gradient(to right, rgba(225, 221, 210, .55) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(225, 221, 210, .35) 1px, transparent 1px);
+      background-size: 96px 96px;
+      mask-image: radial-gradient(ellipse at 26% 14%, #000 0%, transparent 70%);
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    .page { position: relative; z-index: 1; max-width: 1080px; margin: 0 auto; padding: 30px clamp(20px, 5vw, 52px) 64px; }
+
+    /* --- masthead --- */
+    .masthead {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      padding-bottom: 22px;
+      border-bottom: 1px solid var(--line);
+    }
+    .eyebrow {
+      font-family: var(--mono);
+      font-size: 9px;
+      letter-spacing: .22em;
+      text-transform: uppercase;
+      color: var(--faint);
+    }
+    .stamp {
+      font-family: var(--mono);
+      font-size: 9px;
+      letter-spacing: .1em;
+      color: var(--faint);
+      border: 1px solid var(--line);
+      padding: 3px 7px;
+      border-radius: 20px;
+      white-space: nowrap;
+    }
+
+    /* --- hero --- */
+    .hero {
+      display: grid;
+      grid-template-columns: minmax(0, 1.15fr) minmax(0, .85fr);
+      gap: clamp(24px, 5vw, 56px);
+      align-items: center;
+      padding: clamp(38px, 7vw, 66px) 0 clamp(34px, 5vw, 52px);
+    }
+    h1 {
+      margin: 0;
+      font-family: var(--serif);
+      font-size: clamp(38px, 6.4vw, 68px);
+      font-weight: 400;
+      line-height: 1.04;
+      letter-spacing: -.035em;
+    }
+    h1 em {
+      font-style: italic;
+      position: relative;
+      white-space: nowrap;
+    }
+    h1 em::after {
+      content: '';
+      position: absolute;
+      left: 2px;
+      right: -2px;
+      bottom: 5px;
+      height: 1px;
+      background: var(--ink);
+      opacity: .28;
+    }
+    .lead {
+      margin: 24px 0 0;
+      max-width: 44ch;
+      font-size: 13.5px;
+      line-height: 1.8;
+      color: var(--muted);
+    }
+    .actions { display: flex; flex-wrap: wrap; gap: 9px; margin-top: 26px; }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      height: 36px;
+      padding: 0 16px;
+      border: 1px solid var(--line-strong);
+      border-radius: 5px;
+      background: var(--surface);
+      color: var(--ink-soft);
+      font: inherit;
+      font-size: 12px;
+      cursor: pointer;
+      transition: background .16s ease, border-color .16s ease, color .16s ease;
+    }
+    .btn:hover { background: var(--surface-raised); border-color: var(--ink); color: var(--ink); }
+    .btn--ink { background: var(--ink); border-color: var(--ink); color: var(--surface); }
+    .btn--ink:hover { background: #35312a; border-color: #35312a; color: #fff; }
+
+    /* --- paper stack, echoing the welcome illustration --- */
+    .stack {
+      position: relative;
+      height: clamp(240px, 30vw, 340px);
+      display: grid;
+      place-items: center;
+    }
+    .sheet {
+      position: absolute;
+      width: 78%;
+      height: 88%;
+      border-radius: 3px;
+      border: 1px solid var(--line);
+    }
+    .sheet--back { background: var(--surface-sunken); transform: rotate(-6.5deg) translate(-8px, 7px); }
+    .sheet--mid { background: var(--surface); transform: rotate(3deg) translate(9px, -4px); }
+    .sheet--front {
+      background: var(--surface-raised);
+      box-shadow: 0 18px 40px rgba(32, 28, 18, .13), 0 2px 6px rgba(32, 28, 18, .05);
+      transform: rotate(-1.5deg);
+      padding: clamp(16px, 2.6vw, 26px);
+      display: flex;
+      flex-direction: column;
+    }
+    .kicker { font-family: var(--mono); font-size: 8px; letter-spacing: .16em; text-transform: uppercase; color: var(--faint); }
+    .sheet-title {
+      margin: 14px 0 0;
+      font-family: var(--serif);
+      font-size: clamp(20px, 3vw, 30px);
+      font-weight: 400;
+      line-height: 1.08;
+      letter-spacing: -.02em;
+    }
+    .rule { width: 34px; height: 1px; background: var(--ink); opacity: .8; margin: 14px 0 12px; }
+    .lines { display: flex; flex-direction: column; gap: 7px; }
+    .lines i { display: block; height: 3px; border-radius: 2px; background: var(--line); }
+    .lines i:nth-child(1) { width: 92%; }
+    .lines i:nth-child(2) { width: 78%; }
+    .lines i:nth-child(3) { width: 86%; }
+    .sheet-foot {
+      margin-top: auto;
+      padding-top: 9px;
+      border-top: 1px solid var(--line);
+      display: flex;
+      justify-content: space-between;
+      font-family: var(--mono);
+      font-size: 8px;
+      letter-spacing: .12em;
+      color: var(--faint);
+    }
+
+    /* --- readout strip --- */
+    .readout {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px 16px;
+      padding: 12px 14px;
+      border: 1px solid var(--line);
+      border-radius: 6px;
+      background: color-mix(in srgb, var(--surface) 70%, transparent);
+      font-family: var(--mono);
+      font-size: 10px;
+      letter-spacing: .04em;
+      color: var(--muted);
+    }
+    .readout b { color: var(--ink); font-weight: 400; }
+    .chip {
+      padding: 2px 7px;
+      border: 1px solid var(--line);
+      border-radius: 3px;
+      font-size: 9px;
+      color: var(--faint);
+    }
+    .chip.is-on { border-color: var(--ink); color: var(--ink); background: var(--surface-raised); }
+
+    /* --- sections --- */
+    .section { margin-top: clamp(34px, 5vw, 52px); }
+    .section__head {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 12px;
+      padding-bottom: 12px;
+      border-bottom: 1px solid var(--line);
+    }
+    .section__head h2 { margin: 0; font-family: var(--serif); font-size: 20px; font-weight: 400; letter-spacing: -.01em; }
+    .section__head span { font-family: var(--mono); font-size: 9px; letter-spacing: .14em; text-transform: uppercase; color: var(--faint); }
+
+    .cols { display: grid; grid-template-columns: repeat(3, 1fr); }
+    .col { padding: 22px 22px 22px 0; }
+    .col + .col { padding-left: 22px; border-left: 1px solid var(--line); }
+    .col__num { font-family: var(--mono); font-size: 9px; letter-spacing: .14em; color: var(--faint); }
+    .col h3 { margin: 11px 0 7px; font-family: var(--serif); font-size: 17px; font-weight: 500; }
+    .col p { margin: 0; font-size: 11.5px; line-height: 1.72; color: var(--muted); max-width: 32ch; }
+
+    /* --- type specimen (the CDN font at work) --- */
+    .specimen {
+      margin-top: 16px;
+      padding: clamp(18px, 3vw, 30px);
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: var(--surface-raised);
+    }
+    .specimen__big {
+      font-family: var(--serif);
+      font-size: clamp(26px, 4.6vw, 44px);
+      line-height: 1.16;
+      letter-spacing: -.02em;
+      margin: 10px 0 0;
+    }
+    .specimen__big em { font-style: italic; color: var(--ink-soft); }
+    .specimen__mono {
+      margin-top: 14px;
+      padding-top: 14px;
+      border-top: 1px solid var(--line);
+      font-family: var(--mono);
+      font-size: 11px;
+      line-height: 1.85;
+      color: var(--ink-soft);
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+    .font-state { font-family: var(--mono); font-size: 9px; letter-spacing: .1em; color: var(--faint); }
+    .font-state.is-ok { color: var(--ok); }
+
+    /* --- footer --- */
+    .foot {
+      margin-top: clamp(34px, 5vw, 56px);
+      padding-top: 16px;
+      border-top: 1px solid var(--line);
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      justify-content: space-between;
+      font-size: 10px;
+      color: var(--faint);
+    }
+    .foot .dot { display: inline-block; width: 5px; height: 5px; border-radius: 50%; background: var(--ok); margin-right: 6px; vertical-align: middle; }
+
+    /* --- the responsive part the width handle exercises --- */
+    @media (max-width: 900px) {
+      .hero { grid-template-columns: 1fr; }
+      .stack { order: -1; height: 240px; }
+      .cols { grid-template-columns: 1fr; }
+      .col + .col { padding-left: 0; border-left: 0; border-top: 1px solid var(--line); }
+    }
+    @media (max-width: 620px) {
+      .masthead { flex-wrap: wrap; }
+      .page { padding: 22px 18px 48px; }
+      h1 { font-size: clamp(30px, 9vw, 40px); }
+      .stack { display: none; }
+      .readout { font-size: 9.5px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="paper" aria-hidden="true"></div>
+
+  <div class="page">
+    <header class="masthead">
+      <span class="eyebrow">HTML PREVIEW · RESPONSIVE DEMO</span>
+      <span class="stamp">FOLIO / DEMO</span>
+    </header>
+
+    <section class="hero">
+      <div>
+        <h1>把宽度拖窄，<br>看它<em>重新排版</em>。</h1>
+        <p class="lead">
+          这是 HTML 预览的响应式示例。右侧那条竖线改变的是真实的 CSS 宽度，
+          所以下面的媒体查询会真正触发——不是把画面缩小。
+        </p>
+        <div class="actions">
+          <button class="btn btn--ink" id="scroll">看看排版</button>
+          <button class="btn" id="log">打印一条日志</button>
+          <button class="btn" id="refresh">重新测量</button>
+        </div>
+      </div>
+
+      <div class="stack">
+        <div class="sheet sheet--back"></div>
+        <div class="sheet sheet--mid"></div>
+        <div class="sheet sheet--front">
+          <div class="kicker">RUNTIME</div>
+          <p class="sheet-title">A quieter<br>way to read</p>
+          <div class="rule"></div>
+          <div class="lines"><i></i><i></i><i></i></div>
+          <div class="sheet-foot"><span>VIEWPORT</span><span id="sheet-w">—</span></div>
+        </div>
+      </div>
+    </section>
+
+    <div class="readout">
+      <span>宽度 <b id="vw">—</b> px</span>
+      <span>断点 <b id="bp">—</b></span>
+      <span class="chip" id="c-sm">≤620</span>
+      <span class="chip" id="c-md">≤900</span>
+      <span class="chip" id="c-lg">&gt;900</span>
+      <span>字体 <b class="font-state" id="fonts">检测中…</b></span>
+    </div>
+
+    <section class="section" id="layout">
+      <div class="section__head">
+        <h2>宽度改变时会发生什么</h2>
+        <span>BREAKPOINTS</span>
+      </div>
+      <div class="cols">
+        <div class="col">
+          <div class="col__num">01</div>
+          <h3>单列堆叠</h3>
+          <p>窄于 900px，主视觉从并排变成上下，纸张插图移到标题上方。</p>
+        </div>
+        <div class="col">
+          <div class="col__num">02</div>
+          <h3>三栏折叠</h3>
+          <p>这一排说明会从三列收成一列，分隔线从左边转成上方。</p>
+        </div>
+        <div class="col">
+          <div class="col__num">03</div>
+          <h3>细节收拢</h3>
+          <p>窄于 620px，纸张插图隐藏，边距收紧，标题字号自动下探。</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="section">
+      <div class="section__head">
+        <h2>字体来自 CDN</h2>
+        <span>TYPESPECIMEN</span>
+      </div>
+      <div class="specimen">
+        <div class="kicker">SOURCE SERIF 4 · JETBRAINS MONO</div>
+        <p class="specimen__big">A folder, read like <em>a book</em>.</p>
+        <div class="specimen__mono">const width = document.documentElement.clientWidth;
+console.log('viewport', width);
+// 点上方「打印一条日志」会把这一段写进 Folio 的控制台</div>
+      </div>
+    </section>
+
+    <footer class="foot">
+      <span><span class="dot"></span>所有内容都在本地渲染</span>
+      <span id="clock">FOLIO / DEMO</span>
+    </footer>
+  </div>
+
+  <script>
+    (function () {
+      var vw = document.getElementById('vw');
+      var bp = document.getElementById('bp');
+      var sheetW = document.getElementById('sheet-w');
+      var chips = {
+        sm: document.getElementById('c-sm'),
+        md: document.getElementById('c-md'),
+        lg: document.getElementById('c-lg')
+      };
+
+      function measure() {
+        var w = Math.round(document.documentElement.clientWidth);
+        vw.textContent = w;
+        sheetW.textContent = w + 'px';
+        var name = w <= 620 ? 'small' : w <= 900 ? 'medium' : 'large';
+        bp.textContent = name;
+        chips.sm.classList.toggle('is-on', name === 'small');
+        chips.md.classList.toggle('is-on', name === 'medium');
+        chips.lg.classList.toggle('is-on', name === 'large');
+      }
+
+      measure();
+      window.addEventListener('resize', measure);
+
+      if (document.fonts && document.fonts.ready) {
+        document.fonts.ready.then(function () {
+          var serif = document.fonts.check('16px "Source Serif 4"');
+          var mono = document.fonts.check('12px "JetBrains Mono"');
+          var node = document.getElementById('fonts');
+          node.textContent = serif && mono ? '就绪' : '回退中';
+          node.classList.toggle('is-ok', serif && mono);
+          console.log('字体状态', { serif: serif, mono: mono });
+        });
+      }
+
+      document.getElementById('scroll').addEventListener('click', function () {
+        document.getElementById('layout').scrollIntoView({ behavior: 'smooth', block: 'start' });
+      });
+
+      document.getElementById('log').addEventListener('click', function () {
+        console.log('来自示例页的日志', {
+          width: Math.round(document.documentElement.clientWidth),
+          dpr: window.devicePixelRatio
+        });
+        console.warn('这是一条警告，用来看控制台筛选');
+      });
+
+      document.getElementById('refresh').addEventListener('click', measure);
+
+      document.getElementById('clock').textContent = 'FOLIO / ' + new Date().getFullYear();
+    })();
+  </script>
+</body>
+</html>
+

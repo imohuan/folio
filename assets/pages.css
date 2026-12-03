@@ -203,6 +203,10 @@
   .docbar__left .docmeta, .docbar__left .viewer-tag { display: none; }
   .docbar__sep { display: none; }
   .viewer-tools .image-toolbar .icon-btn:nth-child(n+6) { display: none; }
+  /* Narrow screens: the SVG code pane drops below the preview instead of
+     squeezing the artwork into a sliver. */
+  .svg-split { flex-direction: column; }
+  .svg-code { flex: 0 0 45%; max-width: none; min-width: 0; border-left: 0; border-top: 1px solid var(--line); }
   .toc { display: none; }
   .docbody.with-toc .docscroll { padding-right: 0; }
   .search-trigger { min-width: 0; }
@@ -223,8 +227,9 @@
   .appbar__sidebar-toggle { display: none; }
   .sidebar.is-closed { display: flex; }
   .toast-host { bottom: auto; top: calc(env(safe-area-inset-top, 0px) + 58px); }
-  .sidebar { position: absolute; left: 0; top: 0; bottom: 0; width: 292px !important; transform: translateX(-102%); transition: transform .22s var(--ease); box-shadow: var(--shadow-lg); }
-  .sidebar.is-open { transform: none; }
+  /* Narrow screens: the left column slides in over the document. */
+  .shell__side { position: absolute; left: 0; top: 0; bottom: 0; width: 292px !important; transform: translateX(-102%); transition: transform .22s var(--ease); box-shadow: var(--shadow-lg); z-index: 30; background: var(--paper); }
+  .shell__side:has(.sidebar.is-open) { transform: none; }
   .splitter { display: none; }
   .sidebar-toggle { display: inline-grid; }
   .scrim { display: block; position: absolute; inset: 0; z-index: 19; background: rgba(20, 18, 12, .28); }

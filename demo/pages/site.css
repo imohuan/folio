@@ -1,0 +1,69 @@
+/* Styles for the HTML preview demo. Loaded through <link href="site.css">. */
+
+body {
+  margin: 0;
+  padding: 32px;
+  font-family: system-ui, -apple-system, 'Segoe UI', sans-serif;
+  color: #241f18;
+  background: #fdfbf6;
+}
+
+.hero {
+  border-left: 3px solid #b98a3a;
+  padding-left: 18px;
+  margin-bottom: 28px;
+}
+
+.tag {
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: #f0e7d5;
+  color: #8a6126;
+  font-size: 12px;
+  letter-spacing: .06em;
+}
+
+h1 { font-size: 26px; margin: 10px 0 8px; }
+h2 { font-size: 15px; margin: 0 0 10px; }
+p { line-height: 1.7; color: #5d564a; margin: 0; }
+
+main { display: grid; gap: 18px; }
+
+.card {
+  border: 1px solid #e5ded0;
+  border-radius: 10px;
+  padding: 18px;
+  background: #fff;
+}
+
+.card img {
+  display: block;
+  width: 100%;
+  max-width: 420px;
+  border-radius: 8px;
+  margin-bottom: 10px;
+}
+
+.note { font-size: 12px; color: #8b8272; }
+
+button {
+  padding: 7px 14px;
+  border: 1px solid #d8cfbd;
+  border-radius: 6px;
+  background: #fbf7ee;
+  color: #3d3a32;
+  cursor: pointer;
+  font-size: 13px;
+}
+
+button:hover { background: #f2ebdb; }
+
+pre {
+  margin: 12px 0 0;
+  padding: 12px;
+  border-radius: 8px;
+  background: #f6f2e8;
+  font-size: 12px;
+  overflow: auto;
+}

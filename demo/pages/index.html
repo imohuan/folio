@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>示例页面</title>
+  <link rel="stylesheet" href="site.css">
+</head>
+<body>
+  <header class="hero">
+    <span class="tag">HTML 预览示例</span>
+    <h1>同一个文件夹里的页面</h1>
+    <p>这个页面用到了同目录的 CSS、图片、JS 和一个 JSON 文件。打开它时，这些相对路径都会指向当前文件夹。</p>
+  </header>
+
+  <main>
+    <section class="card">
+      <h2>相对路径的图片</h2>
+      <img src="../assets/cover.png" alt="示例封面">
+      <p class="note">src="assets/cover.png" 由预览器解析成文件夹里的真实文件。</p>
+    </section>
+
+    <section class="card">
+      <h2>运行时请求</h2>
+      <button id="load" type="button">读取 data.json</button>
+      <button id="boom" type="button">故意报错</button>
+      <pre id="out">还没有请求。</pre>
+    </section>
+  </main>
+
+  <script src="app.js"></script>
+</body>
+</html>
