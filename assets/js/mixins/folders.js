@@ -5,6 +5,65 @@ import {
 /* Folder sources: lazy directory tree, background search index, recent handle. */
 export const folderMixin = {
   methods: {
+    /* Collect every directory that is currently reachable in the tree. */
+    collectDirPaths() {
+      const out = [];
+      const walk = (node) => {
+        (node.children || []).forEach((child) => {
+          if (child.kind !== 'directory') return;
+          out.push(child);
+          if (child.children) walk(child);
+        });
+      };
+      if (this.root) walk(this.root);
+      return out;
+    },
+
+    /* Expand-all / collapse-all for the whole tree. Folders that were never
+       read are loaded depth by depth, with a cap so a huge folder cannot make
+       the browser hang. */
+    async toggleExpandAll() {
+      if (this.expandBusy) return;
+      /* The button owns its state: a partial expansion (capped on huge repos)
+         must still collapse on the next click. */
+      if (this.expandAllOn) {
+        this.expanded = {};
+        this.expandAllOn = false;
+        return;
+      }
+      this.expandBusy = true;
+      /* A huge repo can hold thousands of folders. Stop at a sane number so
+         the page stays responsive, and say so instead of hanging. */
+      const limit = 600;
+      let truncated = false;
+      let visited = 0;
+      try {
+        let depth = 0;
+        while (depth < 10 && !truncated) {
+          const pending = this.collectDirPaths().filter(node => !node.loaded && node.handle);
+          if (!pending.length) break;
+          for (const node of pending) {
+            /* Count visited folders instead of re-walking the whole tree for
+               every single one: that walk was the slow part. */
+            if (visited >= limit) { truncated = true; break; }
+            await this.ensureDirLoaded(node);
+            visited++;
+          }
+          depth++;
+        }
+        const next = {};
+        this.collectDirPaths().slice(0, limit).forEach((node) => { next[node.path] = true; });
+        this.expanded = next;
+        this.expandAllOn = true;
+        if (truncated) this.notify('这个文件夹太大，只展开了前 ' + limit + ' 个文件夹', 'info');
+      } catch (err) {
+        console.warn(err);
+        this.notify('展开文件夹失败：' + (err.message || err), 'error');
+      } finally {
+        this.expandBusy = false;
+      }
+    },
+
     /* The folder lives in the query string (?folder=name) so a refresh can
        come back into the same folder. Handles themselves cannot be put in a
        URL, so the name is used to look up the saved handle. */
@@ -146,7 +205,9 @@ export const folderMixin = {
       try {
         node.children = await this.readDirectoryShallow(node.handle, node.path, node);
         node.loaded = true;
-        this.collectEntries(this.root).forEach(entry => this.filesMap.set(entry.path, entry));
+        /* Only this subtree became visible, so index it alone instead of
+           walking the whole tree on every folder open. */
+        this.collectEntries(node).forEach(entry => this.filesMap.set(entry.path, entry));
       } catch (err) {
         if (!err || err.name !== 'AbortError') this.notify('读取目录失败：' + (err.message || err), 'error');
         node.children = node.children || [];
@@ -204,7 +265,9 @@ export const folderMixin = {
             entries.push({ kind: 'file', name: child.name, path, size: file.size, lastModified: file.lastModified, type: file.type, dirPath, indexed: true });
             handles.set(path, child);
             state.scanned = entries.length;
-            if (entries.length % 220 === 0) {
+            /* Smaller batches make the overview counters and the space map
+               grow steadily instead of jumping in big steps. */
+            if (entries.length % 120 === 0) {
               this.indexEntries = entries.slice();
               this.handleMap = new Map(handles);
               await new Promise(resolve => setTimeout(resolve, 0));
@@ -569,6 +632,8 @@ export const folderMixin = {
     },
 
     async toggleFolder(path) {
+      /* Any manual fold/unfold means the toolbar button is no longer "all open". */
+      this.expandAllOn = false;
       const open = !this.expanded[path];
       this.expanded = Object.assign({}, this.expanded, { [path]: open });
       if (!open) return;

@@ -10,6 +10,7 @@ import { SettingsPanel } from './components/settings-panel.js';
 import { FolioSelect } from './components/folio-select.js';
 import { FolioSlider } from './components/folio-slider.js';
 import { FolioDialog } from './components/folio-dialog.js';
+import { SpaceMap } from './components/space-map.js';
 import { folderMixin } from './mixins/folders.js';
 import { previewMixin } from './mixins/preview.js';
 import { tabsMixin } from './mixins/tabs.js';
@@ -37,7 +38,7 @@ window.FolioSettings = FolioSettingsApi;
 registerBuiltins();
 
 const app = Vue.createApp({
-  components: { FileNode, FolderMenu, SettingsPanel, FolioDialog },
+  components: { FileNode, FolderMenu, SettingsPanel, FolioDialog, SpaceMap },
   mixins: [folderMixin, previewMixin, tabsMixin, editsMixin, dialogsMixin, fileMenuMixin, pluginsMixin, uiMixin, settingsMixin],
   provide() { return { folioApp: this }; },
   data() {
@@ -97,6 +98,8 @@ const app = Vue.createApp({
       handleMap: new Map(),
       indexState: { running: false, scanned: 0, dirs: 0, skipped: 0, error: '' },
       dirLoading: {},
+      expandBusy: false,
+      expandAllOn: false,
       viewerRevision: 0,
       viewerToolsCount: 0,
       settings: loadSettings(),

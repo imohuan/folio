@@ -11,15 +11,35 @@ export const fileMenuMixin = {
       this.nodeMenu = { x: Math.min(event.clientX, innerWidth - 220), y: Math.min(event.clientY, innerHeight - 380), node };
     },
     closeNodeMenu() { this.nodeMenu = null; },
+    /* Right-click on the empty part of the tree: only creation at the root. */
+    openRootMenu(event) {
+      if (!this.root) return;
+      if (event.target && event.target.closest && event.target.closest('.tree-row')) return;
+      this.menuOpen = false;
+      this.viewerMenuOpen = false;
+      this.tabMenu = null;
+      this.nodeMenu = {
+        x: Math.min(event.clientX, innerWidth - 220),
+        y: Math.min(event.clientY, innerHeight - 180),
+        root: true,
+        node: { kind: 'directory', name: this.root.name, path: '', root: true }
+      };
+    },
     onDocClickCloseNodeMenu(event) {
       if (!this.nodeMenu) return;
       if (event.target.closest && (event.target.closest('.nodmenu') || event.target.closest('.tree-row'))) return;
       this.nodeMenu = null;
     },
     async nodeMenuAction(action) {
-      const node = this.nodeMenu && this.nodeMenu.node;
+      const menu = this.nodeMenu;
+      const node = menu && menu.node;
       this.nodeMenu = null;
       if (!node) return;
+      if (menu.root) {
+        if (action === 'new-file') return this.createEntry(node, 'file');
+        if (action === 'new-folder') return this.createEntry(node, 'directory');
+        return;
+      }
       if (action === 'open') { if (node.kind === 'directory') this.toggleFolder(node.path); else this.openFile(node); return; }
       if (action === 'copy-rel') return this.copyTextValue(node.path);
       if (action === 'download') return this.downloadPath(node.path);
@@ -67,6 +87,18 @@ export const fileMenuMixin = {
         }
         const path = basePath ? basePath + '/' + name : name;
         await this.refreshDirNode(basePath);
+        if (isDir) this.adjustDirCount(1);
+        const createdEntry = this.filesMap.get(path);
+        if (createdEntry && this.indexEntries.length) {
+          this.indexEntries = this.indexEntries
+            .filter(entry => entry.path !== path)
+            .concat([{
+              kind: 'file', name, path, size: createdEntry.size || 0,
+              lastModified: createdEntry.lastModified || Date.now(),
+              type: createdEntry.type || '', dirPath: basePath, indexed: true
+            }]);
+          if (createdEntry.handle) this.handleMap.set(path, createdEntry.handle);
+        }
         if (!isDir) {
           const created = this.filesMap.get(path);
           if (created) this.openFile(created);
@@ -110,7 +142,19 @@ export const fileMenuMixin = {
       node.children = null;
       await this.ensureDirLoaded(node);
       if (dirPath) this.expanded = Object.assign({}, this.expanded, { [dirPath]: true });
-      this.collectEntries(this.root).forEach(entry => this.filesMap.set(entry.path, entry));
+      /* Only this folder changed: sync its direct children in filesMap, leave
+         every other branch (including a background-index entry) untouched. */
+      const live = new Set((node.children || []).map(child => child.path));
+      const prefix = dirPath ? dirPath + '/' : '';
+      Array.from(this.filesMap.keys()).forEach((path) => {
+        if (path.indexOf(prefix) !== 0) return;
+        const rest = path.slice(prefix.length);
+        if (rest.includes('/')) return;
+        if (!live.has(path)) this.filesMap.delete(path);
+      });
+      (node.children || []).forEach((child) => {
+        if (child.kind === 'file') this.filesMap.set(child.path, child);
+      });
     },
     async revealNode(node) {
       if (!node) return;
@@ -118,6 +162,94 @@ export const fileMenuMixin = {
       this.expanded = Object.assign({}, this.expanded, { [node.path]: true });
       const found = this.findTreeNode(node.path);
       if (found && !found.loaded) await this.ensureDirLoaded(found);
+    },
+    /* Drop a deleted path (and everything under it) from the search index,
+       so we never have to re-walk the whole folder after one delete. */
+    forgetIndexedPath(path) {
+      const clean = normalizePath(path);
+      const prefix = clean + '/';
+      const hit = entry => entry.path === clean || entry.path.indexOf(prefix) === 0;
+      this.indexEntries = this.indexEntries.filter(entry => !hit(entry));
+      const handles = new Map();
+      this.handleMap.forEach((handle, key) => {
+        if (key !== clean && key.indexOf(prefix) !== 0) handles.set(key, handle);
+      });
+      this.handleMap = handles;
+      Array.from(this.filesMap.keys()).forEach((key) => {
+        if (key === clean || key.indexOf(prefix) === 0) this.filesMap.delete(key);
+      });
+    },
+    /* Overview counters come from the background index; adjust them locally
+       instead of walking the whole folder again after one delete. */
+    adjustDirCount(delta) {
+      if (!this.indexState || !this.indexState.dirs) return;
+      this.indexState = Object.assign({}, this.indexState, {
+        dirs: Math.max(0, this.indexState.dirs + delta)
+      });
+    },
+    /* How many directories live under this path, counted from the background
+       index so the number is right even for folders that were never expanded. */
+    countSubDirs(path) {
+      const clean = normalizePath(path);
+      const prefix = clean + '/';
+      const dirs = new Set([clean]);
+      const addLineage = (filePath) => {
+        let dir = dirnameOf(filePath);
+        while (dir && dir.length >= clean.length) {
+          dirs.add(dir);
+          dir = dirnameOf(dir);
+        }
+      };
+      this.indexEntries.forEach((entry) => {
+        if (entry.path.indexOf(prefix) === 0) addLineage(entry.path);
+      });
+      this.filesMap.forEach((entry, key) => {
+        if (key.indexOf(prefix) === 0) addLineage(key);
+      });
+      return dirs.size;
+    },
+    /* Rename in the index too: same suffix list, new prefix. */
+    renameIndexedPath(from, to) {
+      const cleanFrom = normalizePath(from);
+      const cleanTo = normalizePath(to);
+      const prefix = cleanFrom + '/';
+      const remap = path => path.indexOf(prefix) === 0
+        ? cleanTo + '/' + path.slice(prefix.length)
+        : (path === cleanFrom ? cleanTo : path);
+      const handles = new Map();
+      this.handleMap.forEach((handle, key) => {
+        if (key === cleanFrom) handles.set(cleanTo, handle);
+        else if (key.indexOf(prefix) === 0) handles.set(cleanTo + '/' + key.slice(prefix.length), handle);
+        else handles.set(key, handle);
+      });
+      this.handleMap = handles;
+      this.indexEntries = this.indexEntries.map((entry) => {
+        if (entry.path === cleanFrom) return Object.assign({}, entry, { path: cleanTo, name: cleanTo.split('/').pop() });
+        if (entry.path.indexOf(prefix) === 0) {
+          const nextPath = cleanTo + '/' + entry.path.slice(prefix.length);
+          return Object.assign({}, entry, { path: nextPath, dirPath: nextPath.split('/').slice(0, -1).join('/') });
+        }
+        return entry;
+      });
+      /* Open tabs and unsaved buffers under a renamed folder follow it too. */
+      if (this.tabs.some(tab => remap(tab.path) !== tab.path)) {
+        this.tabs = this.tabs.map((tab) => {
+          const nextPath = remap(tab.path);
+          if (nextPath === tab.path) return tab;
+          return Object.assign({}, tab, { path: nextPath, name: nextPath.split('/').pop() });
+        });
+      }
+      if (Object.keys(this.edits).some(path => remap(path) !== path)) {
+        const nextEdits = {};
+        Object.keys(this.edits).forEach((path) => { nextEdits[remap(path)] = this.edits[path]; });
+        this.edits = nextEdits;
+      }
+      if (this.activePath) this.activePath = remap(this.activePath);
+      if (Object.keys(this.expanded).some(path => remap(path) !== path)) {
+        const nextExpanded = {};
+        Object.keys(this.expanded).forEach((path) => { nextExpanded[remap(path)] = this.expanded[path]; });
+        this.expanded = nextExpanded;
+      }
     },
     async renameNode(node) {
       if (!node.handle || !node.handle.move || typeof node.handle.move !== 'function') {
@@ -141,7 +273,8 @@ export const fileMenuMixin = {
         const nextPath = dir ? dir + '/' + next : next;
         if (this.isDirty(node.path)) this.renameEditPath(node.path, nextPath);
         this.tabs = this.tabs.map(tab => tab.path === node.path ? Object.assign({}, tab, { path: nextPath, name: next }) : tab);
-        await this.reloadFolder();
+        this.renameIndexedPath(node.path, nextPath);
+        await this.refreshDirNode(dir);
         if (this.filesMap.get(nextPath)) this.openPath(nextPath);
         this.notify('已重命名为 ' + next, 'ok');
       } catch (err) {
@@ -160,11 +293,20 @@ export const fileMenuMixin = {
       try {
         const parent = await this.parentHandleOf(node.path);
         if (!parent) throw new Error('找不到上级目录');
+        const removedDirs = node.kind === 'directory' ? 1 + this.countSubDirs(node) : 0;
         await parent.removeEntry(node.name, { recursive: node.kind === 'directory' });
-        this.forgetEdit(node.path);
-        this.tabs = this.tabs.filter(tab => tab.path !== node.path);
-        if (this.activePath === node.path) this.showOverview();
-        await this.reloadFolder();
+        const gonePrefix = node.path + '/';
+        const isGone = path => path === node.path || path.indexOf(gonePrefix) === 0;
+        Object.keys(this.edits).filter(isGone).forEach(path => this.forgetEdit(path));
+        this.tabs = this.tabs.filter(tab => !isGone(tab.path));
+        if (this.activePath && isGone(this.activePath)) {
+          this.destroyViewer();
+          this.activeFile = null;
+          this.activePath = '';
+        }
+        this.forgetIndexedPath(node.path);
+        await this.refreshDirNode(dirnameOf(node.path));
+        if (removedDirs) this.adjustDirCount(-removedDirs);
         this.notify('已删除 ' + node.name, 'ok');
       } catch (err) {
         console.warn(err);

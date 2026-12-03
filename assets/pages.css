@@ -200,6 +200,7 @@
 }
 
 @media (max-width: 1024px) {
+  .space-map__box { height: 260px; }
   .docbar__left .docmeta, .docbar__left .viewer-tag { display: none; }
   .docbar__sep { display: none; }
   .viewer-tools .image-toolbar .icon-btn:nth-child(n+6) { display: none; }
@@ -224,6 +225,7 @@
 
 
 @media (max-width: 860px) {
+  .space-map__box { height: 220px; }
   .appbar__sidebar-toggle { display: none; }
   .sidebar.is-closed { display: flex; }
   .toast-host { bottom: auto; top: calc(env(safe-area-inset-top, 0px) + 58px); }

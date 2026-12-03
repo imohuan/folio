@@ -39,6 +39,7 @@
   <link id="hljs-dark" rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@highlightjs/cdn-assets@11.11.1/styles/github-dark.min.css" disabled>
   <link rel="stylesheet" href="https://unpkg.com/kit-ui-js@1.0.1/kit.css">
   <link rel="stylesheet" href="assets/styles.css">
+  <link rel="stylesheet" href="assets/space-map.css">
   <link rel="stylesheet" href="assets/viewers.css">
   <link rel="stylesheet" href="assets/pages.css">
   <link rel="stylesheet" href="assets/settings.css">
@@ -112,16 +113,27 @@
               </button>
             </div>
 
-            <div class="sidebar__search">
-              <span class="material-symbols-outlined">search</span>
-              <input ref="filterInput" v-model="filter" type="text" placeholder="筛选文件名…" spellcheck="false" @keydown.esc="filter = ''">
-              <button v-if="filter" class="sidebar__clear" type="button" @click="filter = ''" title="清除筛选">
-                <span class="material-symbols-outlined">close</span>
+            <div class="sidebar__filter-row">
+              <div class="sidebar__search">
+                <span class="material-symbols-outlined">search</span>
+                <input ref="filterInput" v-model="filter" type="text" placeholder="筛选文件名…" spellcheck="false" @keydown.esc="filter = ''">
+                <button v-if="filter" class="sidebar__clear" type="button" @click="filter = ''" title="清除筛选">
+                  <span class="material-symbols-outlined">close</span>
+                </button>
+                <kbd v-else>/</kbd>
+              </div>
+              <button class="icon-btn icon-btn--sm sidebar__expand-all" type="button"
+                :title="expandAllOn ? '折叠所有文件夹' : '展开所有文件夹'"
+                :aria-label="expandAllOn ? '折叠所有文件夹' : '展开所有文件夹'"
+                :disabled="expandBusy" @click="toggleExpandAll">
+                <span class="material-symbols-outlined" :class="{ 'is-busy': expandBusy }">
+                  {{ expandBusy ? 'progress_activity' : (expandAllOn ? 'unfold_less' : 'unfold_more') }}
+                </span>
               </button>
-              <kbd v-else>/</kbd>
             </div>
 
-            <div class="sidebar__scroll" ref="treeScroll" role="tree" aria-label="文件目录">
+            <div class="sidebar__scroll" ref="treeScroll" role="tree" aria-label="文件目录"
+              @contextmenu.prevent="openRootMenu($event)">
               <file-node v-for="node in visibleTree" :key="node.path" :node="node" :depth="0"
                 :active-path="activePath" :expanded="expanded" :query="filter.trim()" :force-open="!!filter.trim()"
                 :menu-path="nodeMenu && nodeMenu.node.path" :pending="dirLoading" :dirty="dirtyMap" @open="openFile" @toggle="toggleFolder"
@@ -400,6 +412,9 @@
                   </div>
                 </div>
 
+                <space-map :files="searchFiles" :root-name="root.name" :scanning="indexState.running"
+                  @open="openPath"></space-map>
+
                 <div class="overview__columns">
                   <section class="panel">
                     <div class="panel__head"><h2>最近修改</h2><span class="panel__hint">按时间排序</span></div>
@@ -461,7 +476,7 @@
               :aria-label="theme === 'dark' ? '切换到浅色' : '切换到深色'">
               <span class="material-symbols-outlined">{{ theme === 'dark' ? 'light_mode' : 'dark_mode' }}</span>
             </button>
-        <span class="welcome__version">v1.40</span>
+        <span class="welcome__version">v1.43</span>
           </span>
         </div>
 
@@ -729,32 +744,36 @@ Folio.viewers.register({
 
     <!-- 文件树右键菜单：放在最外层，避免被滚动容器裁切 -->
     <div v-if="nodeMenu" class="tabmenu nodmenu" :style="{ left: nodeMenu.x + 'px', top: nodeMenu.y + 'px' }" @click.stop>
-      <div class="popmenu__label">{{ nodeMenu.node.name }}</div>
-      <button class="popmenu__item" type="button" @click="nodeMenuAction('open')">
-        <span class="material-symbols-outlined">{{ nodeMenu.node.kind === 'directory' ? 'folder_open' : 'open_in_new' }}</span>
-        <span class="flex-1">{{ nodeMenu.node.kind === 'directory' ? '展开 / 收起' : '打开文件' }}</span>
-      </button>
-      <button v-if="nodeMenu.node.kind === 'file'" class="popmenu__item" type="button" @click="nodeMenuAction('download')">
-        <span class="material-symbols-outlined">download</span><span class="flex-1">下载文件</span>
-      </button>
-      <div class="popmenu__sep"></div>
+      <div class="popmenu__label">{{ nodeMenu.root ? '根目录' : nodeMenu.node.name }}</div>
+      <template v-if="!nodeMenu.root">
+        <button class="popmenu__item" type="button" @click="nodeMenuAction('open')">
+          <span class="material-symbols-outlined">{{ nodeMenu.node.kind === 'directory' ? 'folder_open' : 'open_in_new' }}</span>
+          <span class="flex-1">{{ nodeMenu.node.kind === 'directory' ? '展开 / 收起' : '打开文件' }}</span>
+        </button>
+        <button v-if="nodeMenu.node.kind === 'file'" class="popmenu__item" type="button" @click="nodeMenuAction('download')">
+          <span class="material-symbols-outlined">download</span><span class="flex-1">下载文件</span>
+        </button>
+        <div class="popmenu__sep"></div>
+      </template>
       <button class="popmenu__item" type="button" @click="nodeMenuAction('new-file')">
         <span class="material-symbols-outlined">note_add</span><span class="flex-1">新建文件</span>
       </button>
       <button class="popmenu__item" type="button" @click="nodeMenuAction('new-folder')">
         <span class="material-symbols-outlined">create_new_folder</span><span class="flex-1">新建文件夹</span>
       </button>
-      <div class="popmenu__sep"></div>
-      <button class="popmenu__item" type="button" @click="nodeMenuAction('copy-rel')">
-        <span class="material-symbols-outlined">content_copy</span><span class="flex-1">复制相对地址</span>
-      </button>
-      <div class="popmenu__sep"></div>
-      <button class="popmenu__item" type="button" @click="nodeMenuAction('rename')">
-        <span class="material-symbols-outlined">drive_file_rename_outline</span><span class="flex-1">重命名</span>
-      </button>
-      <button class="popmenu__item popmenu__item--danger" type="button" @click="nodeMenuAction('delete')">
-        <span class="material-symbols-outlined">delete</span><span class="flex-1">删除</span>
-      </button>
+      <template v-if="!nodeMenu.root">
+        <div class="popmenu__sep"></div>
+        <button class="popmenu__item" type="button" @click="nodeMenuAction('copy-rel')">
+          <span class="material-symbols-outlined">content_copy</span><span class="flex-1">复制相对地址</span>
+        </button>
+        <div class="popmenu__sep"></div>
+        <button class="popmenu__item" type="button" @click="nodeMenuAction('rename')">
+          <span class="material-symbols-outlined">drive_file_rename_outline</span><span class="flex-1">重命名</span>
+        </button>
+        <button class="popmenu__item popmenu__item--danger" type="button" @click="nodeMenuAction('delete')">
+          <span class="material-symbols-outlined">delete</span><span class="flex-1">删除</span>
+        </button>
+      </template>
     </div>
 
     <folio-dialog></folio-dialog>

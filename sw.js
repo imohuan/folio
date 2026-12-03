@@ -1,11 +1,12 @@
 /* Folio service worker — network first so edits show immediately; cache is offline fallback. */
 
-const VERSION = 'folio-v1.40.1';
+const VERSION = 'folio-v1.43.3';
 const SHELL = [
   './',
   './index.html',
   './manifest.webmanifest',
   './assets/styles.css',
+  './assets/space-map.css',
   './assets/viewers.css',
   './assets/pages.css',
   './assets/settings.css',
@@ -13,6 +14,8 @@ const SHELL = [
   './assets/favicon.svg',
   './assets/js/app.js',
   './assets/js/core.js',
+  './assets/js/treemap.js',
+  './assets/js/components/space-map.js',
   './assets/js/components/file-node.js',
   './assets/js/components/folder-menu.js',
   './assets/js/components/info-chip.js',

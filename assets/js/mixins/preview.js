@@ -15,8 +15,27 @@ export const previewMixin = {
       this.notify('找不到这个文件：' + path, 'error');
     },
 
+    /* Resolve the real handle for an entry that only exists in the search
+       index (those entries carry no handle of their own). */
+    resolveFileHandle(file) {
+      if (!file) return null;
+      if (file.handle) return file.handle;
+      const fallback = this.filesMap.get(file.path);
+      if (fallback && fallback.handle) { file.handle = fallback.handle; return file.handle; }
+      const indexedHandle = this.handleMap && this.handleMap.get(file.path);
+      if (indexedHandle) { file.handle = indexedHandle; return indexedHandle; }
+      const treeNode = this.findTreeNode(file.path);
+      if (treeNode && treeNode.handle) { file.handle = treeNode.handle; return file.handle; }
+      return null;
+    },
+
     async ensureFileBlob(file) {
-      if (file.file || file.blob || !file.handle) return true;
+      if (file.file || file.blob) return true;
+      this.resolveFileHandle(file);
+      if (!file.handle) {
+        this.notify('这个条目只有索引信息，请展开所在目录后再打开', 'info');
+        return false;
+      }
       try {
         const handle = file.handle;
         let permission = 'granted';
@@ -39,7 +58,14 @@ export const previewMixin = {
     async openFile(file, options) {
       const opts = options || {};
       if (!file || file.kind !== 'file') return;
-      if (!(await this.ensureFileBlob(file))) return;
+      let ready = await this.ensureFileBlob(file);
+      if (!ready && this.root && !this.filesMap.has(file.path)) {
+        /* A search hit may arrive before its folder was ever read. Load the
+           parent folder, then try again with the real handle. */
+        await this.revealIndexedInTree(file);
+        ready = await this.ensureFileBlob(file);
+      }
+      if (!ready) return;
       if (this.activeFile && this.activeFile.path === file.path && !opts.silentHash) {
         if (window.innerWidth <= 860) this.sidebarOpen = false;
         return;
@@ -48,8 +74,10 @@ export const previewMixin = {
       this.activePath = file.path;
       this.rememberTab(file);
       if (window.innerWidth <= 860) this.sidebarOpen = false;
-      if (!this.filesMap.has(file.path) && this.root) await this.revealIndexedInTree(file);
       this.expandAncestors(file.path);
+      /* A search hit is a bare index row. Load its parent folder so the tree
+         holds a real entry (with a live handle) before the viewer mounts. */
+      if (!this.filesMap.has(file.path) && this.root) await this.revealIndexedInTree(file);
       this.currentViewerId = '';
       this.destroyViewer();
       document.title = file.name + ' · ' + (this.root ? this.root.name : 'Folio');
@@ -179,6 +207,25 @@ export const previewMixin = {
         if (file.blob) return file.blob;
         if (file.handle) {
           const loaded = await file.handle.getFile();
+          file.file = loaded;
+          return loaded;
+        }
+        /* Last chance: the entry may have been replaced by the background
+           index or by a re-read of its folder. Follow the path instead of
+           failing, so a search hit opens just like a tree row. */
+        const live = self.filesMap.get(file.path);
+        if (live && live !== file) {
+          if (live.file) { file.file = live.file; return live.file; }
+          if (live.handle) {
+            const loaded = await live.handle.getFile();
+            file.file = loaded;
+            file.handle = live.handle;
+            return loaded;
+          }
+        }
+        const handle = self.resolveFileHandle(file);
+        if (handle) {
+          const loaded = await handle.getFile();
           file.file = loaded;
           return loaded;
         }

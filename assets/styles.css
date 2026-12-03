@@ -458,7 +458,9 @@ code, pre { font-family: var(--mono); }
   display: flex;
   align-items: center;
   gap: 6px;
-  margin: 2px 12px 8px;
+  flex: 1;
+  min-width: 0;
+  margin: 0;
   padding: 0 7px;
   height: 27px;
   background: var(--surface-sunken);
@@ -467,6 +469,13 @@ code, pre { font-family: var(--mono); }
   color: var(--faint);
   transition: border-color .15s, background .15s;
 }
+/* Search and its expand-all button share one row. */
+.sidebar__filter-row { display: flex; align-items: center; gap: 4px; margin: 2px 12px 8px; }
+.sidebar__expand-all { flex-shrink: 0; color: var(--faint); }
+.sidebar__expand-all:hover:not(:disabled) { color: var(--ink); }
+.sidebar__expand-all:disabled { opacity: .55; }
+.sidebar__expand-all .material-symbols-outlined { font-size: 17px; }
+.sidebar__expand-all .material-symbols-outlined.is-busy { animation: folio-spin .8s linear infinite; }
 .sidebar__search:focus-within { border-color: var(--line-strong); background: var(--surface-raised); }
 .sidebar__search .material-symbols-outlined { font-size: 15px; }
 .sidebar__search input { flex: 1; min-width: 0; border: 0; outline: 0; background: none; font-size: 11.5px; color: var(--ink); }
@@ -737,6 +746,8 @@ button.crumb:hover { background: var(--surface-sunken); color: var(--ink); }
 
 .overview__foot { margin-top: 34px; padding-top: 18px; border-top: 1px solid var(--line); display: flex; align-items: center; justify-content: space-between; }
 .overview__foot .privacy-note { padding: 0; }
+
+/* Space map styles live in assets/space-map.css so each file stays small. */
 
 /* ---------------- doc stage ---------------- */
 
