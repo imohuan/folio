@@ -17,6 +17,8 @@ export const FileNode = {
     activeItem: String,
     pasteTarget: String,
     pasteMarked: Boolean,
+    clipboardSet: { type: Object, default: () => ({}) },
+    clipboardTarget: String,
     pending: { type: Object, default: () => ({}) },
     dirty: { type: Object, default: () => ({}) }
   },
@@ -43,6 +45,8 @@ export const FileNode = {
     /* Plain string compare: one row, one active item. */
     isFocusedItem() { return this.activeItem === this.node.path; },
     isPasteTarget() { return this.pasteMarked && !!this.pasteTarget && this.pasteTarget === this.node.path; },
+    isClipboardItem() { return !!this.clipboardSet[this.node.path]; },
+    isClipboardTarget() { return this.pasteMarked && this.isDir && !!this.clipboardTarget && this.clipboardTarget === this.node.path; },
     highlightHtml() {
       const name = this.node.name;
       const query = (this.query || '').trim();
@@ -73,7 +77,7 @@ export const FileNode = {
   },
   template: `
     <div class="tree-node">
-      <button class="tree-row" :class="{ 'is-active': isActive && !isFocusedItem, 'is-menu': isMenu, 'is-pending': isDir && pending[node.path], 'is-drop': isDropTarget, 'is-drop-invalid': isDropInvalid, 'is-selected': isSelected, 'is-active-item': isFocusedItem, 'is-paste-target': isPasteTarget, 'is-drop-scope': isDropInside && !isDropTarget }" :style="rowStyle" type="button" :data-path="node.path"
+      <button class="tree-row" :class="{ 'is-active': isActive && !isFocusedItem, 'is-menu': isMenu, 'is-pending': isDir && pending[node.path], 'is-drop': isDropTarget, 'is-drop-invalid': isDropInvalid, 'is-selected': isSelected, 'is-clipboard-item': isClipboardItem, 'is-active-item': isFocusedItem, 'is-paste-target': isPasteTarget || isClipboardTarget, 'is-drop-scope': isDropInside && !isDropTarget }" :style="rowStyle" type="button" :data-path="node.path"
                 @mousedown.left="$emit('move-start', { event: $event, node })" @click="click" @click.ctrl.prevent.stop="$emit('select', { event: $event, node })" @click.meta.prevent.stop="$emit('select', { event: $event, node })" @click.shift.prevent.stop="$emit('select', { event: $event, node })" @contextmenu.prevent.stop="$emit('menu', { event: $event, node })"
         :title="node.path || node.name" :aria-expanded="isDir ? isOpen : null">
         <span v-if="isDir" class="tree-row__twist" :class="{ 'is-open': isOpen, 'is-loading': pending[node.path] }">
@@ -85,11 +89,11 @@ export const FileNode = {
         <span v-if="isDraft" class="tree-row__draft">临时</span>
         <span v-if="isDirty" class="tree-row__dirty" title="有未保存的修改"></span>
         <span class="tree-row__badge">{{ badge }}</span>
-        <span v-if="isPasteTarget" class="tree-row__paste-dot" title="Ctrl+V 将粘贴到这里"></span>
+        <span v-if="isPasteTarget || isClipboardTarget" class="tree-row__paste-dot" title="Ctrl+V 将粘贴到这里"></span>
       </button>
       <div v-if="isDir && isOpen && node.children && node.children.length" class="tree-children">
         <file-node v-for="child in node.children" :key="child.path" :node="child" :depth="depth + 1"
-                :active-path="activePath" :expanded="expanded" :query="query" :menu-path="menuPath" :force-open="forceOpen" :drop-path="dropPath" :drop-active="dropActive" :drop-invalid-path="dropInvalidPath" :selected-set="selectedSet" :active-item="activeItem" :paste-target="pasteTarget" :paste-marked="pasteMarked" :pending="pending" :dirty="dirty"
+                :active-path="activePath" :expanded="expanded" :query="query" :menu-path="menuPath" :force-open="forceOpen" :drop-path="dropPath" :drop-active="dropActive" :drop-invalid-path="dropInvalidPath" :selected-set="selectedSet" :active-item="activeItem" :paste-target="pasteTarget" :paste-marked="pasteMarked" :clipboard-set="clipboardSet" :clipboard-target="clipboardTarget" :pending="pending" :dirty="dirty"
           @open="$emit('open', $event)" @toggle="$emit('toggle', $event)" @menu="$emit('menu', $event)" @select="$emit('select', $event)" @move-start="$emit('move-start', $event)"></file-node>
       </div>
       <div v-else-if="isDir && isOpen && pending[node.path]" class="tree-loading" aria-hidden="true">

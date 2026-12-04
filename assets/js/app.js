@@ -120,6 +120,12 @@ const app = Vue.createApp({
       this.selectedPaths.forEach(path => { out[path] = true; });
       return out;
     },
+    clipboardSet() {
+      const out = {};
+      if (!this.treeClipboard) return out;
+      this.treeClipboard.items.forEach(item => { out[item.path] = true; });
+      return out;
+    },
     allFiles() {
       const out = [];
       const walk = (node) => {

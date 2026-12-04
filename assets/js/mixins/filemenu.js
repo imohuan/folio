@@ -43,6 +43,8 @@ export const fileMenuMixin = {
       }
       if (action === 'open') { if (node.kind === 'directory') this.toggleFolder(node.path); else this.openFile(node); return; }
       if (action === 'copy-rel') return this.copyTextValue(node.path);
+      if (action === 'copy-items') return this.copyTreeSelection();
+      if (action === 'cut-items') return this.copyTreeSelection('cut');
       if (action === 'download') return this.downloadPath(node.path);
       if (action === 'rename') return this.renameNode(node);
       if (action === 'delete') return this.selectedPaths.length > 1 ? this.deleteSelectedItems() : this.deleteNode(node);

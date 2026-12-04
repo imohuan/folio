@@ -42,3 +42,8 @@ test('drops a file onto its parent folder and a folder onto itself', () => {
   assert.equal(dropParentForRow('image.png', false), '');
   assert.equal(dropParentForRow('docs', true), 'docs');
 });
+
+test('a copied folder covers its selected descendants as one clipboard item', () => {
+  const result = collapseDragSelection(['docs/nested', 'docs/nested/b.md', 'image.png'], entries);
+  assert.deepEqual(new Set(result.map(item => item.path)), new Set(['docs/nested', 'image.png']));
+});

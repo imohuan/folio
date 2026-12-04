@@ -22,7 +22,8 @@ export const transferMixin = {
       moveDropInvalid: false,
       moveDropReason: '',
       moveClickHandler: null,
-      moveClickTimer: 0
+      moveClickTimer: 0,
+      treeClipboard: null
     };
   },
   computed: {
@@ -564,6 +565,96 @@ export const transferMixin = {
       this.setActiveItem('');
     },
 
+    copyTreeSelection(mode) {
+      if (!this.root || !this.dirHandle || this.root.demo) {
+        this.notify(this.root && this.root.demo ? '示例文件夹是只读的，不能复制文件' : '这个文件夹不支持复制', 'info');
+        return false;
+      }
+      const selected = this.selectedPaths.length
+        ? this.selectedPaths
+        : (this.activeItemPath ? [this.activeItemPath] : []);
+      const entries = selected.map(path => {
+        const found = this.findTreeNode(path) || this.findIndexedFile(path);
+        if (found) return found;
+        const indexed = this.indexEntries.find(entry => entry.path === path);
+        return indexed ? Object.assign({}, indexed, { kind: 'file', handle: this.handleMap.get(path) }) : null;
+      }).filter(Boolean);
+      if (!entries.length) { this.notify('先选中要复制的文件或文件夹', 'info'); return false; }
+      this.treeClipboard = {
+        rootName: this.root.name,
+        mode: mode === 'cut' ? 'cut' : 'copy',
+        items: collapseDragSelection(selected, entries).map(entry => ({ path: entry.path, name: entry.name, kind: entry.kind }))
+      };
+      this.notify((this.treeClipboard.mode === 'cut' ? '已剪切 ' : '已复制 ') + this.treeClipboard.items.length + ' 项，按 Ctrl+V 粘贴', 'ok');
+      return true;
+    },
+
+    isTreeClipboardItem(path) {
+      if (!this.treeClipboard) return false;
+      const clean = normalizePath(path);
+      return this.treeClipboard.items.some(item =>
+        clean === item.path || clean.indexOf(item.path + '/') === 0
+      );
+    },
+
+    clipboardTargetPath() {
+      return normalizePath(this.hoveredFolderPath || this.pasteTargetPath);
+    },
+
+    async pasteTreeClipboard(targetPath) {
+      const clip = this.treeClipboard;
+      if (!clip || !clip.items.length) return false;
+      if (!this.root || !this.dirHandle || this.root.demo) {
+        this.notify(this.root && this.root.demo ? '示例文件夹是只读的，不能粘贴文件' : '这个文件夹不支持粘贴', 'info');
+        return false;
+      }
+      if (clip.rootName !== this.root.name) {
+        this.notify('剪贴板来自其他文件夹，请重新复制', 'info');
+        this.treeClipboard = null;
+        return false;
+      }
+      const target = normalizePath(targetPath);
+      const check = validateMoveTarget(clip.items, target);
+      if (!check.ok) { this.notify(check.reason, 'info'); return false; }
+      const targetHandle = await this.dirHandleForPath(target);
+      if (!targetHandle) return false;
+      let copied = 0;
+      const failed = [];
+      for (const item of clip.items) {
+        try {
+          const parent = await this.parentHandleOf(item.path);
+          if (!parent) throw new Error('找不到原文件');
+          let source = item.kind === 'directory'
+            ? await parent.getDirectoryHandle(item.name)
+            : await parent.getFileHandle(item.name);
+          const name = await this.uniqueNameInDir(target, item.name);
+          await this.copyEntryToDirectory(source, targetHandle, name);
+          copied++;
+        } catch (err) {
+          console.warn(err);
+          failed.push(item.name + '：' + (err.message || err));
+        }
+      }
+      if (copied && clip.mode === 'cut') {
+        for (const item of clip.items) {
+          try {
+            const parent = await this.parentHandleOf(item.path);
+            if (parent) await parent.removeEntry(item.name, { recursive: item.kind === 'directory' });
+            this.forgetIndexedPath(item.path);
+          } catch (err) { console.warn(err); }
+        }
+        this.treeClipboard = null;
+      }
+      if (copied) {
+        const parents = new Set([target, ...clip.items.map(item => dirnameOf(item.path))]);
+        for (const parent of parents) await this.refreshDirNode(parent);
+        this.expanded = Object.assign({}, this.expanded, { [target]: true });
+      }
+      if (copied) this.notify((clip.mode === 'cut' ? '已移动 ' : '已粘贴 ') + copied + ' 项到 ' + (target || '根目录'), 'ok');
+      if (failed.length) this.notify('粘贴失败：' + failed[0], 'error');
+      return copied > 0;
+    },
+
     /* Single writer for the active item, so the marker can never appear on
        two rows at once. */
     setActiveItem(path) {
@@ -573,7 +664,7 @@ export const transferMixin = {
     /* Paste lands in the folder under the mouse pointer. Holding Ctrl shows
        which folder will receive the content before Ctrl+V is pressed. */
     resolvePasteTarget() {
-      return normalizePath(this.hoveredFolderPath || this.pasteTargetPath);
+      return this.clipboardTargetPath();
     },
 
     dragHasDirectory(dataTransfer) {
@@ -710,6 +801,12 @@ export const transferMixin = {
 
     onGlobalPaste(event) {
       if (!this.root || this.clipboardIsTyping(event) || (this.dialog && this.dialog.open)) return;
+      if (this.treeClipboard) {
+        const target = this.resolvePasteTarget();
+        event.preventDefault();
+        this.pasteTreeClipboard(target);
+        return;
+      }
       const dt = event.clipboardData;
       if (!dt) return;
       /* Any file kind pastes: images, video, audio, archives, whatever the
@@ -924,6 +1021,7 @@ export const transferMixin = {
       const target = dirPath ? normalizePath(dirPath) : this.resolvePasteTarget();
       this.pasteTargetPath = target;
       this.nodeMenu = null;
+      if (this.treeClipboard) return this.pasteTreeClipboard(target);
       if (navigator.clipboard && typeof navigator.clipboard.read === 'function') {
         try {
           const items = await navigator.clipboard.read();

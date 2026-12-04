@@ -127,6 +127,27 @@ export const uiMixin = {
       if (meta && key === 'k') { event.preventDefault(); this.openPalette(); return; }
       if (meta && key === 'b') { event.preventDefault(); this.sidebarOpen = !this.sidebarOpen; return; }
       if (meta && key === 'o') { event.preventDefault(); this.pickFolder(); return; }
+      if (meta && key === 'c') {
+        if (this.selectedPaths.length || this.activeItemPath) {
+          event.preventDefault();
+          this.copyTreeSelection();
+        }
+        return;
+      }
+      if (meta && key === 'v') {
+        if (this.treeClipboard) {
+          event.preventDefault();
+          this.pasteTreeClipboard(this.resolvePasteTarget());
+        }
+        return;
+      }
+      if (meta && key === 'x') {
+        if (this.selectedPaths.length || this.activeItemPath) {
+          event.preventDefault();
+          this.copyTreeSelection('cut');
+        }
+        return;
+      }
       if (meta && key === 'a') { event.preventDefault(); this.selectAllInScope(); return; }
       if (meta && key === 'i') { event.preventDefault(); this.invertSelectionInScope(); return; }
       /* Ctrl+I is gone: selection is toggled by clicking rows directly. */

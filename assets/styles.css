@@ -490,6 +490,7 @@ code, pre { font-family: var(--mono); }
 .tree-root-frame { position: absolute; inset: 4px; z-index: 4; display: none; pointer-events: none; box-shadow: inset 0 0 0 1px #000; }
 .sidebar__tree.is-drop-target .tree-root-frame.is-drop { display: block; }
 .sidebar__tree.is-drop-target .tree-root-frame.is-invalid { display: block; box-shadow: inset 0 0 0 1px #000; }
+.sidebar__tree.is-drop-target .tree-root-frame.is-clipboard-target { display: block; box-shadow: inset 0 0 0 1px var(--ink-soft); }
 
 .tree-node { display: block; }
 .tree-row {
@@ -519,6 +520,8 @@ code, pre { font-family: var(--mono); }
 /* A folder that will receive a dragged file, or a row in the selection. */
 .tree-row.is-drop { background: var(--accent-soft); box-shadow: inset 0 0 0 1px #000; color: var(--ink); }
 .tree-row.is-selected { background: var(--accent-soft); color: var(--ink); }
+.tree-row.is-clipboard-item { color: var(--faint); opacity: .55; }
+.tree-row.is-clipboard-item .tree-row__icon { color: var(--faint); }
 /* The active item: the anchor of the next Shift range. It is always marked
    with the left ink bar — the same marker the open file uses, so a row never
    shows two markers. The bar sits on top of the selection background. */
