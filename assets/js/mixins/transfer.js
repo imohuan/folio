@@ -674,6 +674,7 @@ export const transferMixin = {
         const parents = new Set([target, ...clip.items.map(item => dirnameOf(item.path))]);
         for (const parent of parents) await this.refreshDirNode(parent);
         await this.restoreExpandedTree(expandedBefore, path => path);
+        this.treeClipboard = null;
       }
       if (copied) this.notify((clip.mode === 'cut' ? '已移动 ' : '已粘贴 ') + copied + ' 项到 ' + (target || '根目录'), 'ok');
       if (failed.length) this.notify('粘贴失败：' + failed[0], 'error');

@@ -28,3 +28,10 @@ test('pasting restores expanded folders and clears the dimmed clipboard state', 
   assert.match(transfer, /await this\.restoreExpandedTree\(expandedBefore, path => path\)/);
   assert.match(transfer, /this\.treeClipboard = null/);
 });
+
+test('successful copy paste also clears the dimmed clipboard state', () => {
+  const start = transfer.indexOf('async pasteTreeClipboard');
+  const end = transfer.indexOf('setActiveItem', start);
+  const method = transfer.slice(start, end);
+  assert.match(method, /if \(copied\) \{[\s\S]*?this\.treeClipboard = null/);
+});
