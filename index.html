@@ -64,7 +64,7 @@
   <div class="shell__side">
     <header class="appbar appbar--side">
       <div class="appbar__col" :class="{ 'is-collapsed': !sidebarOpen }">
-            <div class="brand" @click="goHome" role="button" tabindex="0" title="回到文件夹概览" @keydown.enter="goHome">
+            <div class="brand" @click="goHome" role="button" tabindex="0" title="回到主页" @keydown.enter="goHome">
               <span class="brand__mark" aria-hidden="true">
                 <svg viewBox="0 0 28 28" fill="none">
                   <path d="M7.5 4.75h9.1L21 9.15v14.1H7.5V4.75Z" stroke="currentColor" stroke-width="1.4"/>
@@ -132,8 +132,10 @@
               </button>
             </div>
 
+            <div class="sidebar__tree" :class="{ 'is-drop-target': sidebarDropActive || (moveDrag && moveDrag.active) }">
+              <div class="tree-root-frame" :class="{ 'is-drop': dropIsRoot, 'is-invalid': dropIsRootInvalid }" aria-hidden="true"></div>
             <div class="sidebar__scroll" ref="treeScroll" role="tree" aria-label="文件目录"
-              :class="{ 'is-drop-target': sidebarDropActive }"
+              :class="{ 'is-drop-target': sidebarDropActive || (moveDrag && moveDrag.active) }"
               @dragover="onSidebarDragOver" @dragleave="onSidebarDragLeave" @drop="onSidebarDrop"
               @mouseover.passive="onTreeHover"
               @pointermove.passive="onTreePointerMove"
@@ -142,13 +144,14 @@
               @contextmenu.prevent="openRootMenu($event); clearSelection()" @click="selectTreeRoot($event)">
               <file-node v-for="node in visibleTree" :key="node.path" :node="node" :depth="0"
                 :active-path="activePath" :expanded="expanded" :query="filter.trim()" :force-open="!!filter.trim()"
-                :menu-path="nodeMenu && nodeMenu.node.path" :drop-path="sidebarDropPath" :drop-active="sidebarDropActive" :selected-set="selectedSet" :active-item="activeItemPath" :paste-target="hoveredPath" :paste-marked="ctrlPressed" :pending="dirLoading" :dirty="dirtyMap" @open="openFile" @toggle="toggleFolder"
-                @menu="openNodeMenu($event.event, $event.node)" @select="onTreeNodeSelect($event.node, $event.event)"></file-node>
+                :menu-path="nodeMenu && nodeMenu.node.path" :drop-path="moveDrag && moveDrag.active ? moveDropPath : sidebarDropPath" :drop-active="moveDrag && moveDrag.active ? true : sidebarDropActive" :drop-invalid-path="moveDrag && moveDrag.active && moveDropInvalid ? moveDropPath : ''" :selected-set="selectedSet" :active-item="activeItemPath" :paste-target="hoveredPath" :paste-marked="ctrlPressed" :pending="dirLoading" :dirty="dirtyMap" @open="openFile" @toggle="toggleFolder"
+                @menu="openNodeMenu($event.event, $event.node)" @select="onTreeNodeSelect($event.node, $event.event)" @move-start="beginTreeMove($event.event, $event.node)"></file-node>
               <div v-if="!visibleTree.length" class="sidebar__empty">
                 <span class="material-symbols-outlined">search_off</span>
                 <span>没有找到“{{ filter }}”</span>
                 <button class="btn btn--ghost btn--tiny" type="button" @click="filter = ''">清除筛选</button>
               </div>
+            </div>
             </div>
 
             <div class="sidebar__foot">
@@ -482,7 +485,7 @@
               :aria-label="theme === 'dark' ? '切换到浅色' : '切换到深色'">
               <span class="material-symbols-outlined">{{ theme === 'dark' ? 'light_mode' : 'dark_mode' }}</span>
             </button>
-        <span class="welcome__version">v1.44</span>
+        <span class="welcome__version">v1.52</span>
           </span>
         </div>
 

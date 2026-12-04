@@ -485,7 +485,11 @@ code, pre { font-family: var(--mono); }
 .sidebar__clear:hover { background: var(--line); color: var(--ink); }
 .sidebar__clear .material-symbols-outlined { font-size: 13px; }
 
-.sidebar__scroll { flex: 1; overflow-y: auto; overflow-x: hidden; padding: 0 8px 14px; }
+.sidebar__tree { position: relative; flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.sidebar__scroll { position: relative; flex: 1; overflow-y: auto; overflow-x: hidden; padding: 10px 8px; }
+.tree-root-frame { position: absolute; inset: 4px; z-index: 4; display: none; pointer-events: none; box-shadow: inset 0 0 0 1px #000; }
+.sidebar__tree.is-drop-target .tree-root-frame.is-drop { display: block; }
+.sidebar__tree.is-drop-target .tree-root-frame.is-invalid { display: block; box-shadow: inset 0 0 0 1px #000; }
 
 .tree-node { display: block; }
 .tree-row {
@@ -513,7 +517,7 @@ code, pre { font-family: var(--mono); }
 .tree-row.is-menu { background: var(--accent-soft); color: var(--ink); box-shadow: inset 0 0 0 1px var(--line-strong); }
 .tree-row.is-menu::before { content: ''; position: absolute; left: 0; top: 6px; bottom: 6px; width: 2px; border-radius: 2px; background: var(--ink); }
 /* A folder that will receive a dragged file, or a row in the selection. */
-.tree-row.is-drop { background: var(--accent-soft); box-shadow: inset 0 0 0 1px var(--ink-soft); color: var(--ink); }
+.tree-row.is-drop { background: var(--accent-soft); box-shadow: inset 0 0 0 1px #000; color: var(--ink); }
 .tree-row.is-selected { background: var(--accent-soft); color: var(--ink); }
 /* The active item: the anchor of the next Shift range. It is always marked
    with the left ink bar — the same marker the open file uses, so a row never
@@ -544,6 +548,18 @@ code, pre { font-family: var(--mono); }
 .sidebar__scroll.is-drop-target { background: none; }
 /* Strong enough to read at a glance while dragging. */
 .tree-row.is-drop-scope { background: var(--accent-soft); }
+.tree-row.is-drop-invalid { background: color-mix(in srgb, var(--ink-soft) 10%, transparent); color: var(--ink-soft); }
+.tree-move-preview__row { position: absolute; z-index: 1; display: flex; align-items: center; gap: 6px; width: 100%; height: 100%; overflow: hidden; pointer-events: none; margin: 0; padding: 0 10px; border: 1px solid var(--line-strong); border-radius: 5px; color: var(--ink-soft); background: var(--surface-raised); box-shadow: 0 4px 9px rgba(38,35,28,.1); opacity: .94; font-size: 11px; }
+.tree-move-preview__row:nth-of-type(2) { opacity: .82; }
+.tree-move-preview__row:nth-of-type(3) { opacity: .62; }
+.tree-move-preview__row:nth-of-type(4) { opacity: .42; }
+.tree-move-preview__icon { flex-shrink: 0; color: var(--faint); font-size: 15px; }
+.tree-move-preview__name { max-width: 150px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tree-move-preview { position: fixed; z-index: 50; pointer-events: none; inset: 0 auto auto 0; width: 198px; height: 34px; overflow: visible; color: var(--ink); will-change: left, top; }
+.tree-move-preview.is-invalid .tree-move-preview__row { background: var(--accent-soft); }
+.tree-move-preview__label { position: absolute; z-index: 100; right: -8px; top: -8px; min-width: 19px; height: 19px; display: grid; place-items: center; padding: 0 4px; border: 1px solid var(--line-strong); border-radius: 50%; background: var(--surface-raised); color: var(--ink); font-size: 10px; white-space: nowrap; }
+.tree-move-preview__reason { position: absolute; top: calc(100% + 5px); left: 0; width: max-content; max-width: 240px; padding: 4px 6px; background: var(--surface-raised); border: 1px solid var(--line); color: var(--muted); font-size: 11px; }
+@keyframes tree-stack-in { from { opacity: 0; transform: translate(12px, 12px) scale(.82); } to { opacity: 1; transform: translate(12px, 12px) scale(1); } }
 
 /* Loading a folder: the chevron turns into a spinner and the row says nothing. */
 .tree-row__twist.is-loading .material-symbols-outlined {

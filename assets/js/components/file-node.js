@@ -12,6 +12,7 @@ export const FileNode = {
     forceOpen: Boolean,
     dropPath: String,
     dropActive: Boolean,
+    dropInvalidPath: String,
     selectedSet: { type: Object, default: () => ({}) },
     activeItem: String,
     pasteTarget: String,
@@ -19,7 +20,7 @@ export const FileNode = {
     pending: { type: Object, default: () => ({}) },
     dirty: { type: Object, default: () => ({}) }
   },
-  emits: ['open', 'toggle', 'menu', 'select'],
+  emits: ['open', 'toggle', 'menu', 'select', 'move-start'],
   computed: {
     isDir() { return this.node.kind === 'directory'; },
     /* Only the explicit expand state opens a folder. Deriving it from the
@@ -32,6 +33,7 @@ export const FileNode = {
     isDirty() { return !this.isDir && !!this.dirty[this.node.path]; },
     isDraft() { return !this.isDir && !!(this.node.draft || this.node.virtual); },
     isDropTarget() { return this.isDir && this.dropPath === this.node.path; },
+    isDropInvalid() { return this.dropInvalidPath === this.node.path; },
     /* Only rows inside the hovered folder tint — its ancestors never do. */
     isDropInside() {
       if (!this.dropActive || !this.dropPath || !this.node.path || this.isDropTarget) return false;
@@ -71,8 +73,8 @@ export const FileNode = {
   },
   template: `
     <div class="tree-node">
-      <button class="tree-row" :class="{ 'is-active': isActive && !isFocusedItem, 'is-menu': isMenu, 'is-pending': isDir && pending[node.path], 'is-drop': isDropTarget, 'is-selected': isSelected, 'is-active-item': isFocusedItem, 'is-paste-target': isPasteTarget, 'is-drop-scope': isDropInside && !isDropTarget }" :style="rowStyle" type="button" :data-path="node.path"
-                @click="click" @click.ctrl.prevent.stop="$emit('select', { event: $event, node })" @click.meta.prevent.stop="$emit('select', { event: $event, node })" @click.shift.prevent.stop="$emit('select', { event: $event, node })" @contextmenu.prevent.stop="$emit('menu', { event: $event, node })"
+      <button class="tree-row" :class="{ 'is-active': isActive && !isFocusedItem, 'is-menu': isMenu, 'is-pending': isDir && pending[node.path], 'is-drop': isDropTarget, 'is-drop-invalid': isDropInvalid, 'is-selected': isSelected, 'is-active-item': isFocusedItem, 'is-paste-target': isPasteTarget, 'is-drop-scope': isDropInside && !isDropTarget }" :style="rowStyle" type="button" :data-path="node.path"
+                @mousedown.left="$emit('move-start', { event: $event, node })" @click="click" @click.ctrl.prevent.stop="$emit('select', { event: $event, node })" @click.meta.prevent.stop="$emit('select', { event: $event, node })" @click.shift.prevent.stop="$emit('select', { event: $event, node })" @contextmenu.prevent.stop="$emit('menu', { event: $event, node })"
         :title="node.path || node.name" :aria-expanded="isDir ? isOpen : null">
         <span v-if="isDir" class="tree-row__twist" :class="{ 'is-open': isOpen, 'is-loading': pending[node.path] }">
           <span class="material-symbols-outlined">{{ pending[node.path] ? 'progress_activity' : 'chevron_right' }}</span>
@@ -87,8 +89,8 @@ export const FileNode = {
       </button>
       <div v-if="isDir && isOpen && node.children && node.children.length" class="tree-children">
         <file-node v-for="child in node.children" :key="child.path" :node="child" :depth="depth + 1"
-                :active-path="activePath" :expanded="expanded" :query="query" :menu-path="menuPath" :force-open="forceOpen" :drop-path="dropPath" :drop-active="dropActive" :selected-set="selectedSet" :active-item="activeItem" :paste-target="pasteTarget" :paste-marked="pasteMarked" :pending="pending" :dirty="dirty"
-          @open="$emit('open', $event)" @toggle="$emit('toggle', $event)" @menu="$emit('menu', $event)" @select="$emit('select', $event)"></file-node>
+                :active-path="activePath" :expanded="expanded" :query="query" :menu-path="menuPath" :force-open="forceOpen" :drop-path="dropPath" :drop-active="dropActive" :drop-invalid-path="dropInvalidPath" :selected-set="selectedSet" :active-item="activeItem" :paste-target="pasteTarget" :paste-marked="pasteMarked" :pending="pending" :dirty="dirty"
+          @open="$emit('open', $event)" @toggle="$emit('toggle', $event)" @menu="$emit('menu', $event)" @select="$emit('select', $event)" @move-start="$emit('move-start', $event)"></file-node>
       </div>
       <div v-else-if="isDir && isOpen && pending[node.path]" class="tree-loading" aria-hidden="true">
         <span class="tree-loading__bar"></span>

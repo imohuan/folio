@@ -458,7 +458,59 @@ export const previewMixin = {
         history.replaceState(null, '', url.pathname + url.search);
       } catch (err) { /* ignore */ }
     },
-    goHome() { if (this.root) this.showOverview(); },
+    goHome() {
+      this.cancelTreeMove();
+      this.destroyViewer();
+      this.root = null;
+      this.dirHandle = null;
+      this.activeFile = null;
+      this.activePath = '';
+      this.selectedPaths = [];
+      this.outline = [];
+      this.currentViewerId = '';
+      this.readProgress = 0;
+      this.previewFullscreen = false;
+      this.recentMenuOpen = false;
+      document.title = 'Folio';
+      try {
+        const home = new URL(location.href);
+        home.search = '';
+        home.hash = '';
+        history.pushState(null, '', home.pathname);
+      }
+      catch (err) { location.href = location.pathname; }
+    },
+    onHistoryPop() {
+      const url = new URL(location.href);
+      const folder = url.searchParams.get('folder') || '';
+      if (!folder) {
+        if (this.root) {
+          this.cancelTreeMove();
+          this.destroyViewer();
+          this.root = null;
+          this.dirHandle = null;
+          this.activeFile = null;
+          this.activePath = '';
+          this.outline = [];
+          this.currentViewerId = '';
+          this.selectedPaths = [];
+          this.recentMenuOpen = false;
+          document.title = 'Folio';
+        }
+        return;
+      }
+      if (this.root && this.root.name === folder) {
+        if (url.hash) {
+          const path = decodeURIComponent(url.hash.slice(1));
+          const entry = this.filesMap.get(path) || this.findIndexedFile(path);
+          if (entry) this.openFile(entry, { silentHash: true });
+        } else {
+          this.showOverview();
+        }
+        return;
+      }
+      this.loadRecentMeta().then(() => this.resumeFolderFromQuery());
+    },
     openFirstMarkdown() { if (this.firstMarkdown) this.openFile(this.firstMarkdown); }
   }
 };

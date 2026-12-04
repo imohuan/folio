@@ -268,6 +268,7 @@ const app = Vue.createApp({
     document.addEventListener('pointerdown', this.onDocClickCloseTabMenu);
     document.addEventListener('pointerdown', this.onDocClickCloseNodeMenu);
     window.addEventListener('resize', this.onWindowResize);
+    window.addEventListener('popstate', this.onHistoryPop);
     window.addEventListener('beforeunload', this.guardUnload);
     document.addEventListener('dragover', this.onDocDragOver);
     document.addEventListener('dragleave', this.onDocDragLeave);
@@ -284,6 +285,7 @@ const app = Vue.createApp({
     document.removeEventListener('pointerdown', this.onDocClickCloseTabMenu);
     document.removeEventListener('pointerdown', this.onDocClickCloseNodeMenu);
     window.removeEventListener('resize', this.onWindowResize);
+    window.removeEventListener('popstate', this.onHistoryPop);
     window.removeEventListener('beforeunload', this.guardUnload);
     document.removeEventListener('dragover', this.onDocDragOver);
     document.removeEventListener('dragleave', this.onDocDragLeave);

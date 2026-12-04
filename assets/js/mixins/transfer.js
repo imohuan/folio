@@ -1,4 +1,5 @@
 import { dirnameOf, normalizePath, joinPath, viewers } from '../core.js';
+import { collapseDragSelection, validateMoveTarget, movePreviewOffset, dropParentForRow } from './drag-utils.js';
 
 /* Files dropped from the desktop and clipboard content. Writes always go
    through the directory handle, so the browser never needs a server. */
@@ -13,10 +14,378 @@ export const transferMixin = {
       hoveredPath: '',
       hoveredFolderPath: '',
       ctrlPressed: false,
-      draftSeq: 0
+      draftSeq: 0,
+      moveDrag: null,
+      moveDragTimer: 0,
+      moveAutoScrollTimer: 0,
+      moveDropPath: '',
+      moveDropInvalid: false,
+      moveDropReason: '',
+      moveClickHandler: null,
+      moveClickTimer: 0
     };
   },
+  computed: {
+    dropIsRoot() {
+      if (this.moveDrag && this.moveDrag.active) return this.moveDropPath === '' && !this.moveDropInvalid;
+      return this.sidebarDropActive && this.sidebarDropPath === '';
+    },
+    dropIsRootInvalid() {
+      return this.moveDrag && this.moveDrag.active && this.moveDropPath === '' && this.moveDropInvalid;
+    }
+  },
   methods: {
+    beginTreeMove(event, node) {
+      if (!event || event.button !== 0 || !node || !this.root) return;
+      if (event.target && event.target.closest && event.target.closest('.tree-row__twist')) return;
+      const selected = this.selectedPaths.includes(node.path) ? this.selectedPaths : [node.path];
+      const entries = selected.map(path => {
+        const found = this.findTreeNode(path) || this.findIndexedFile(path);
+        if (found) return found;
+        const indexed = this.indexEntries.find(entry => entry.path === path);
+        return indexed ? Object.assign({}, indexed, { kind: 'file', handle: this.handleMap.get(path) }) : null;
+      }).filter(Boolean);
+      if (!entries.length || entries.some(entry => entry.draft || entry.virtual || !entry.path)) return;
+      if (this.root.demo || !this.dirHandle) {
+        this.notify(this.root.demo ? '示例文件夹是只读的，不能移动' : '当前文件夹不支持移动内容', 'info');
+        return;
+      }
+      this.moveDrag = {
+        pointerId: event.pointerId,
+        startX: event.clientX,
+        startY: event.clientY,
+        x: event.clientX,
+        y: event.clientY,
+        items: collapseDragSelection(selected, entries),
+        selectionPaths: collapseDragSelection(selected, entries).map(item => item.path),
+        active: false
+      };
+      const onMove = moveEvent => this.updateTreeMove(moveEvent);
+      const onUp = upEvent => this.finishTreeMove(upEvent);
+      const onCancel = () => { this.cancelTreeMove(); this.clearMoveClickSuppression(); };
+      window.addEventListener('pointermove', onMove, true);
+      window.addEventListener('pointerup', onUp, true);
+      window.addEventListener('pointercancel', onCancel, true);
+      this.moveDrag.cleanup = () => {
+        window.removeEventListener('pointermove', onMove, true);
+        window.removeEventListener('pointerup', onUp, true);
+        window.removeEventListener('pointercancel', onCancel, true);
+      };
+      this.moveDragTimer = window.setTimeout(() => {
+        this.moveDragTimer = 0;
+        if (this.moveDrag && !this.moveDrag.active) this.cancelTreeMove();
+      }, 10000);
+    },
+
+    updateTreeMove(event) {
+      const drag = this.moveDrag;
+      if (!drag || (drag.pointerId != null && event.pointerId !== drag.pointerId)) return;
+      const dx = event.clientX - drag.startX;
+      const dy = event.clientY - drag.startY;
+      if (!drag.active && Math.hypot(dx, dy) < 7) return;
+      if (!drag.active) {
+        drag.active = true;
+        this.suppressNextMoveClick();
+        this.showMovePreview(drag);
+      }
+      event.preventDefault();
+      drag.x = event.clientX;
+      drag.y = event.clientY;
+      this.updateMoveAutoScroll(event.clientY);
+      this.positionMovePreview(drag);
+      this.resolveMoveDropTarget(event.clientX, event.clientY);
+    },
+
+    updateMoveAutoScroll(pointerY) {
+      const scroll = this.$refs.treeScroll;
+      if (!scroll || !this.moveDrag || !this.moveDrag.active) return;
+      const rect = scroll.getBoundingClientRect();
+      const edge = 48;
+      let speed = 0;
+      if (pointerY < rect.top + edge) speed = -Math.ceil((rect.top + edge - pointerY) / 8);
+      else if (pointerY > rect.bottom - edge) speed = Math.ceil((pointerY - (rect.bottom - edge)) / 8);
+      if (!speed) {
+        if (this.moveAutoScrollTimer) window.clearInterval(this.moveAutoScrollTimer);
+        this.moveAutoScrollTimer = 0;
+        return;
+      }
+      if (this.moveAutoScrollTimer) return;
+      this.moveAutoScrollTimer = window.setInterval(() => {
+        if (!this.moveDrag || !this.moveDrag.active) return this.stopMoveAutoScroll();
+        const current = this.$refs.treeScroll;
+        if (!current) return this.stopMoveAutoScroll();
+        const box = current.getBoundingClientRect();
+        const y = this.moveDrag.y;
+        const delta = y < box.top + edge
+          ? -Math.ceil((box.top + edge - y) / 8)
+          : y > box.bottom - edge ? Math.ceil((y - (box.bottom - edge)) / 8) : 0;
+        if (!delta) return this.stopMoveAutoScroll();
+        const before = current.scrollTop;
+        current.scrollTop += delta;
+        if (current.scrollTop !== before) this.resolveMoveDropTarget(this.moveDrag.x, this.moveDrag.y);
+      }, 16);
+    },
+
+    stopMoveAutoScroll() {
+      if (this.moveAutoScrollTimer) window.clearInterval(this.moveAutoScrollTimer);
+      this.moveAutoScrollTimer = 0;
+    },
+
+    showMovePreview(drag) {
+      const preview = document.createElement('div');
+      preview.className = 'tree-move-preview';
+      preview.setAttribute('aria-hidden', 'true');
+      const initial = movePreviewOffset(drag.startX, drag.startY, 198, 34);
+      Object.assign(preview.style, {
+        left: initial.x + 'px',
+        top: initial.y + 'px',
+        width: '198px',
+        height: '34px'
+      });
+      drag.items.slice(0, 4).forEach((item, index) => {
+        const card = document.createElement('span');
+        card.className = 'tree-move-preview__row';
+        card.style.transform = 'translate(' + (index * 2) + 'px,' + (index * -3) + 'px) rotate(' + (index * -.8) + 'deg)';
+        card.style.zIndex = String(10 - index);
+        const icon = document.createElement('span');
+        icon.className = 'material-symbols-outlined tree-move-preview__icon';
+        icon.textContent = item.kind === 'directory' ? 'folder' : 'draft';
+        const name = document.createElement('span');
+        name.className = 'tree-move-preview__name';
+        name.textContent = item.name;
+        card.append(icon, name);
+        preview.appendChild(card);
+      });
+      const count = document.createElement('span');
+      count.className = 'tree-move-preview__label';
+      count.textContent = drag.items.length + ' 项';
+      preview.appendChild(count);
+      const reason = document.createElement('span');
+      reason.className = 'tree-move-preview__reason';
+      reason.hidden = true;
+      preview.appendChild(reason);
+      document.body.appendChild(preview);
+      drag.preview = preview;
+      drag.previewReason = reason;
+    },
+
+    positionMovePreview(drag) {
+      if (!drag.preview) return;
+      const offset = movePreviewOffset(drag.x, drag.y, 198, 34);
+      drag.preview.style.left = offset.x + 'px';
+      drag.preview.style.top = offset.y + 'px';
+      drag.preview.style.transform = 'translate(0, 0)';
+    },
+
+    updateMovePreviewState() {
+      const drag = this.moveDrag;
+      if (!drag || !drag.preview) return;
+      drag.preview.classList.toggle('is-invalid', this.moveDropInvalid);
+      drag.previewReason.textContent = this.moveDropReason;
+      drag.previewReason.hidden = !this.moveDropInvalid;
+    },
+
+    suppressNextMoveClick() {
+      this.clearMoveClickSuppression();
+      this.moveClickHandler = event => {
+        event.preventDefault();
+        event.stopPropagation();
+        this.clearMoveClickSuppression();
+      };
+      window.addEventListener('click', this.moveClickHandler, true);
+      this.moveClickTimer = window.setTimeout(() => this.clearMoveClickSuppression(), 250);
+    },
+
+    clearMoveClickSuppression() {
+      if (this.moveClickHandler) window.removeEventListener('click', this.moveClickHandler, true);
+      if (this.moveClickTimer) window.clearTimeout(this.moveClickTimer);
+      this.moveClickHandler = null;
+      this.moveClickTimer = 0;
+    },
+
+    resolveMoveDropTarget(x, y) {
+      const hit = document.elementFromPoint(x, y);
+      const row = hit && hit.closest && hit.closest('.tree-row');
+      const scroll = this.$refs.treeScroll;
+      const insideTree = !!(scroll && hit && scroll.contains(hit));
+      const target = row
+        ? dropParentForRow(row.getAttribute('data-path') || '', row.hasAttribute('aria-expanded'))
+        : insideTree ? '' : null;
+      if (target === null) {
+        this.moveDropPath = row ? normalizePath(row.getAttribute('data-path') || '') : null;
+        this.moveDropInvalid = false;
+        this.moveDropReason = '';
+      this.updateMovePreviewState();
+      this.updateMovePreviewState();
+        return;
+      }
+      this.moveDropPath = target;
+      const check = validateMoveTarget(this.moveDrag.items, target);
+      this.moveDropInvalid = !check.ok;
+      this.moveDropReason = check.reason || (this.root.demo
+        ? '示例文件夹是只读的，不能移动'
+        : !this.dirHandle ? '当前文件夹不支持移动' : '');
+      if (!check.ok || this.root.demo || !this.dirHandle) {
+        this.moveDropInvalid = true;
+        this.updateMovePreviewState();
+        return;
+      }
+      this.updateMovePreviewState();
+      const folder = target ? this.findTreeNode(target) : null;
+      if (folder && !folder.loaded) this.ensureDirLoaded(folder);
+      if (target) this.expanded = Object.assign({}, this.expanded, { [target]: true });
+    },
+
+    async finishTreeMove(event) {
+      const drag = this.moveDrag;
+      if (!drag || (drag.pointerId != null && event.pointerId !== drag.pointerId)) return;
+      if (drag.active) this.resolveMoveDropTarget(event.clientX, event.clientY);
+      const active = drag.active;
+      const target = this.moveDropPath;
+      const invalid = this.moveDropInvalid;
+      const reason = this.moveDropReason;
+      this.cancelTreeMove();
+      if (!active) return;
+      if (target === null) { this.notify('请把项目放到文件夹或根目录区域', 'info'); return; }
+      if (invalid) { this.notify(reason, 'info'); return; }
+      await this.moveTreeItems(drag.items, target);
+    },
+
+    cancelTreeMove() {
+      if (this.moveDrag && this.moveDrag.cleanup) this.moveDrag.cleanup();
+      if (this.moveDrag && this.moveDrag.preview) this.moveDrag.preview.remove();
+      this.stopMoveAutoScroll();
+      if (this.moveDragTimer) window.clearTimeout(this.moveDragTimer);
+      this.moveDragTimer = 0;
+      this.moveDrag = null;
+      this.moveDropPath = '';
+      this.moveDropInvalid = false;
+      this.moveDropReason = '';
+    },
+
+    async moveTreeItems(items, targetPath) {
+      const target = normalizePath(targetPath);
+      const check = validateMoveTarget(items, target);
+      if (!check.ok) { this.notify(check.reason, 'info'); return; }
+      if (!this.dirHandle || this.root.demo) { this.notify('这个文件夹不支持移动内容', 'info'); return; }
+      const targetHandle = await this.dirHandleForPath(target);
+      if (!targetHandle) return;
+      const expandedBefore = Object.assign({}, this.expanded);
+      const moves = [];
+      for (const item of items) {
+        const parent = await this.parentHandleOf(item.path);
+        if (!parent) return;
+        let handle = item.handle;
+        if (!handle || typeof handle.move !== 'function') {
+          try {
+            handle = item.kind === 'directory'
+              ? await parent.getDirectoryHandle(item.name)
+              : await parent.getFileHandle(item.name);
+          } catch (err) { handle = null; }
+        }
+        if (!handle) { this.notify('找不到“' + item.name + '”', 'error'); return; }
+        moves.push({ item, sourcePath: item.path, parent, handle });
+      }
+      const changed = [];
+      const failed = [];
+      for (const move of moves) {
+        try {
+          move.name = await this.uniqueNameInDir(target, move.item.name);
+          move.nextPath = joinPath(target, move.name);
+          if (typeof move.handle.move === 'function') {
+            await move.handle.move(targetHandle, move.name);
+          } else {
+            await this.copyEntryToDirectory(move.handle, targetHandle, move.name);
+            await move.parent.removeEntry(move.item.name, { recursive: move.item.kind === 'directory' });
+          }
+          changed.push(move);
+        } catch (err) {
+          console.warn(err);
+          failed.push(move.item.name + '：' + (err.message || err));
+        }
+      }
+      if (changed.length) await this.refreshTreeAfterMove(changed, expandedBefore);
+      this.clearSelection();
+      if (changed.length) this.notify('已移动 ' + changed.length + ' 项', 'ok');
+      if (failed.length) this.notify('移动失败：' + failed[0], 'error');
+    },
+
+    async copyEntryToDirectory(source, target, name) {
+      if (source.kind === 'file') {
+        const file = await source.getFile();
+        const handle = await target.getFileHandle(name, { create: true });
+        const writable = await handle.createWritable();
+        await writable.write(file);
+        await writable.close();
+        return;
+      }
+      const created = !(await this.entryExists(target, name));
+      const folder = await target.getDirectoryHandle(name, { create: true });
+      try {
+        for await (const child of source.values()) {
+          await this.copyEntryToDirectory(child, folder, child.name);
+        }
+      } catch (err) {
+        if (created) await target.removeEntry(name, { recursive: true }).catch(() => {});
+        throw err;
+      }
+    },
+
+    async refreshTreeAfterMove(moves, expandedBefore) {
+      const parents = new Set();
+      const remap = path => {
+        const move = moves.find(candidate => path === candidate.sourcePath || path.indexOf(candidate.sourcePath + '/') === 0);
+        return move ? move.nextPath + path.slice(move.sourcePath.length) : path;
+      };
+      moves.forEach(({ sourcePath, nextPath }) => {
+        parents.add(dirnameOf(sourcePath));
+        parents.add(dirnameOf(nextPath));
+        this.renameIndexedPath(sourcePath, nextPath);
+      });
+      const nextFiles = new Map();
+      this.filesMap.forEach((entry, path) => {
+        const nextPath = remap(path);
+        if (nextPath !== path) {
+          entry.path = nextPath;
+          entry.name = nextPath.split('/').pop();
+          entry.dirPath = dirnameOf(nextPath);
+        }
+        nextFiles.set(nextPath, entry);
+      });
+      this.filesMap = nextFiles;
+      if (this.activeFile && this.activeFile.path) {
+        const activePath = remap(this.activeFile.path);
+        if (activePath !== this.activeFile.path) {
+          this.activeFile.path = activePath;
+          this.activeFile.name = activePath.split('/').pop();
+          this.activeFile.dirPath = dirnameOf(activePath);
+        }
+      }
+      if (this.selectedPaths.length) this.selectedPaths = this.selectedPaths.map(remap);
+      for (const path of parents) await this.refreshDirNode(path);
+      await this.restoreExpandedTree(expandedBefore, remap);
+    },
+
+    async restoreExpandedTree(expandedBefore, remap) {
+      this.expanded = Object.assign({}, this.expanded, { '': true });
+      const paths = Object.keys(expandedBefore || {})
+        .filter(path => path && expandedBefore[path])
+        .map(path => remap(path))
+        .sort((a, b) => a.split('/').length - b.split('/').length || a.localeCompare(b));
+      for (const path of paths) {
+        const parts = path.split('/');
+        let walk = '';
+        for (const part of parts.slice(0, -1)) {
+          walk = walk ? walk + '/' + part : part;
+          const parent = this.findTreeNode(walk);
+          if (parent && parent.kind === 'directory' && !parent.loaded) await this.ensureDirLoaded(parent);
+        }
+        const node = this.findTreeNode(path);
+        if (!node || node.kind !== 'directory') continue;
+        if (!node.loaded) await this.ensureDirLoaded(node);
+        this.expanded = Object.assign({}, this.expanded, { [path]: true });
+      }
+    },
     hasDraggedFiles(dataTransfer) {
       return !!dataTransfer && Array.from(dataTransfer.types || []).includes('Files');
     },
@@ -27,7 +396,7 @@ export const transferMixin = {
       const path = normalizePath(row.getAttribute('data-path') || '');
       /* Aria-expanded is only set on folder rows, so this also works for a
          folder shown by the search filter before it was ever loaded. */
-      return row.hasAttribute('aria-expanded') ? path : dirnameOf(path);
+      return dropParentForRow(path, row.hasAttribute('aria-expanded'));
     },
 
     /* Selection follows the VS Code explorer: plain click clears the
@@ -221,10 +590,14 @@ export const transferMixin = {
       if (!this.hasDraggedFiles(event.dataTransfer)) return;
       event.preventDefault();
       event.stopPropagation();
-      const path = this.dropTargetFromEvent(event);
+      const scroll = this.$refs.treeScroll;
+      const target = event.target;
+      const row = target && target.closest && target.closest('.tree-row');
+      const insideTree = !!(scroll && target && scroll.contains(target));
+      const path = row ? this.dropTargetFromEvent(event) : insideTree ? '' : null;
       if (this.dragHasDirectory(event.dataTransfer)) return;
       this.sidebarDropActive = true;
-      this.sidebarDropPath = path;
+      this.sidebarDropPath = path === null ? null : (path === '' ? '' : path);
       if (event.dataTransfer) event.dataTransfer.dropEffect = 'copy';
       /* Hovering a folder while dragging expands it, so nested targets are
          reachable without interrupting the drag. Runs on every dragover so
@@ -253,6 +626,7 @@ export const transferMixin = {
       event.preventDefault();
       event.stopPropagation();
       this.dragActive = false;
+      if (path === null) { this.notify('请把文件放到文件夹或根目录空白处', 'info'); return; }
       const files = Array.from(event.dataTransfer.files || []);
       if (!files.length) {
         this.notify('这里只支持拖入文件，文件夹请拖到欢迎页打开', 'info');
