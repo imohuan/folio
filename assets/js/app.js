@@ -89,6 +89,7 @@ const app = Vue.createApp({
       activeItemPath: '',
       hoveredPath: '',
       hoveredFolderPath: '',
+      pointerInTree: false,
       ctrlPressed: false,
       mountToken: 0,
       cleanupFn: null,

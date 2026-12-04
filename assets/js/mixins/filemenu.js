@@ -45,7 +45,7 @@ export const fileMenuMixin = {
       if (action === 'copy-rel') return this.copyTextValue(node.path);
       if (action === 'download') return this.downloadPath(node.path);
       if (action === 'rename') return this.renameNode(node);
-      if (action === 'delete') return this.deleteNode(node);
+      if (action === 'delete') return this.selectedPaths.length > 1 ? this.deleteSelectedItems() : this.deleteNode(node);
       if (action === 'new-file') return this.createEntry(node, 'file');
       if (action === 'new-folder') return this.createEntry(node, 'directory');
       if (action === 'paste') return this.pasteIntoFolder(this.createTargetPath(node));
@@ -332,6 +332,53 @@ export const fileMenuMixin = {
         console.warn(err);
         this.notify('删除失败：' + (err.message || err), 'error');
       }
+    },
+    /* Delete key: remove every selected row, one confirm dialog for the batch. */
+    async deleteSelectedItems() {
+      const items = this.selectedPaths
+        .map(p => this.filesMap.get(p) || this.findTreeNode(p) || this.findIndexedFile(p))
+        .filter(item => item && item.path);
+      if (!items.length) return;
+      /* Nested picks collapse: deleting a folder covers the files inside it. */
+      const kept = [];
+      items.slice().sort((a, b) => a.path.localeCompare(b.path)).forEach((item) => {
+        if (kept.some(held => item.path === held.path || item.path.indexOf(held.path + '/') === 0)) return;
+        kept.push(item);
+      });
+      const names = kept.map(item => item.name);
+      const title = kept.length === 1 ? '删除“' + names[0] + '”？' : '删除选中的 ' + kept.length + ' 项？';
+      const message = kept.length === 1
+        ? (kept[0].kind === 'directory' ? '目录及其内容会被删除，无法撤销。' : '文件会被删除到废纸篓或直接移除，无法撤销。')
+        : '选中的文件和文件夹（含内容）会被一起删除，无法撤销。';
+      const ok = await this.confirmDialog({ title, message, icon: 'delete', danger: true, confirmText: '删除' });
+      if (!ok) return;
+      let removed = 0;
+      for (const item of kept) {
+        try {
+          const parent = await this.parentHandleOf(item.path);
+          if (!parent) throw new Error('找不到上级目录');
+          const removedDirs = item.kind === 'directory' ? 1 + this.countSubDirs(item) : 0;
+          await parent.removeEntry(item.name, { recursive: item.kind === 'directory' });
+          const gonePrefix = item.path + '/';
+          const isGone = p => p === item.path || p.indexOf(gonePrefix) === 0;
+          Object.keys(this.edits).filter(isGone).forEach(p => this.discardEditPath(p));
+          this.tabs = this.tabs.filter(tab => !isGone(tab.path));
+          if (this.activePath && isGone(this.activePath)) {
+            this.destroyViewer();
+            this.activeFile = null;
+            this.activePath = '';
+          }
+          this.forgetIndexedPath(item.path);
+          await this.refreshDirNode(dirnameOf(item.path));
+          if (removedDirs) this.adjustDirCount(-removedDirs);
+          removed++;
+        } catch (err) {
+          console.warn(err);
+          this.notify('删除 ' + item.name + ' 失败：' + (err.message || err), 'error');
+        }
+      }
+      this.clearSelection();
+      if (removed) this.notify('已删除 ' + removed + ' 项', 'ok');
     },
     /* Walk from the root handle to the folder that contains `path`. */
     async parentHandleOf(path) {

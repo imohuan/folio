@@ -136,7 +136,9 @@
               :class="{ 'is-drop-target': sidebarDropActive }"
               @dragover="onSidebarDragOver" @dragleave="onSidebarDragLeave" @drop="onSidebarDrop"
               @mouseover.passive="onTreeHover"
+              @pointermove.passive="onTreePointerMove"
               @mouseleave.passive="onTreeHoverLeave"
+              @mouseenter.passive="onTreeEnter"
               @contextmenu.prevent="openRootMenu($event); clearSelection()" @click="selectTreeRoot($event)">
               <file-node v-for="node in visibleTree" :key="node.path" :node="node" :depth="0"
                 :active-path="activePath" :expanded="expanded" :query="filter.trim()" :force-open="!!filter.trim()"
@@ -768,7 +770,7 @@ Folio.viewers.register({
           <span class="material-symbols-outlined">drive_file_rename_outline</span><span class="flex-1">重命名</span>
         </button>
         <button class="popmenu__item popmenu__item--danger" type="button" @click="nodeMenuAction('delete')">
-          <span class="material-symbols-outlined">delete</span><span class="flex-1">删除</span>
+          <span class="material-symbols-outlined">delete</span><span class="flex-1">{{ selectedPaths.length > 1 ? '删除选中 ' + selectedPaths.length + ' 项' : '删除' }}</span>
         </button>
       </template>
     </div>

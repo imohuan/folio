@@ -141,20 +141,52 @@ export const transferMixin = {
 
     onTreeHover(event) {
       const row = event.target && event.target.closest && event.target.closest('.tree-row');
-      if (!row) return;
+      /* The scroll container extends past the last row, so moving the pointer
+         into the blank area below the tree still fires mouseover here — with
+         no row under it. That must clear the stale hover, not keep it. */
+      if (!row) {
+        this.hoveredPath = '';
+        this.hoveredFolderPath = '';
+        return;
+      }
       const path = normalizePath(row.getAttribute('data-path') || '');
       this.hoveredPath = path;
       this.hoveredFolderPath = row.hasAttribute('aria-expanded') ? path : dirnameOf(path);
     },
 
     onTreeHoverLeave() {
+      this.pointerInTree = false;
       this.hoveredPath = '';
       this.hoveredFolderPath = '';
+    },
+
+    /* mouseover does not fire when moving from a row into the container's
+       empty tail. Pointer coordinates do, so always resolve the row under the
+       pointer and clear stale targets immediately. */
+    onTreePointerMove(event) {
+      const row = event.target && event.target.closest && event.target.closest('.tree-row');
+      if (!row) {
+        this.hoveredPath = '';
+        this.hoveredFolderPath = '';
+        return;
+      }
+      const path = normalizePath(row.getAttribute('data-path') || '');
+      this.pointerInTree = true;
+      this.hoveredPath = path;
+      this.hoveredFolderPath = row.hasAttribute('aria-expanded') ? path : dirnameOf(path);
     },
 
     onCtrlState(event, pressed) {
       if (event && /INPUT|TEXTAREA/.test((event.target && event.target.tagName) || '')) return;
       this.ctrlPressed = pressed;
+      /* The dot only makes sense while the pointer sits on a tree row. When
+         Ctrl is pressed outside the tree, the stale hover from the last
+         mousemove must be dropped so no dot appears on a distant row. */
+      if (!this.pointerInTree) this.hoveredPath = '';
+    },
+
+    onTreeEnter() {
+      this.pointerInTree = true;
     },
 
     clearSelection() {

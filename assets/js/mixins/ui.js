@@ -143,6 +143,12 @@ export const uiMixin = {
         return;
       }
       if (typing) return;
+      /* Delete removes the current selection (files and/or folders). */
+      if (event.key === 'Delete' && this.selectedPaths.length) {
+        event.preventDefault();
+        this.deleteSelectedItems();
+        return;
+      }
       if (event.key === '/' && !event.metaKey && !event.ctrlKey) {
         event.preventDefault();
         if (this.sidebarOpen && this.$refs.filterInput) this.$refs.filterInput.focus();
