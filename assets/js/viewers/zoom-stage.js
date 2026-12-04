@@ -94,6 +94,8 @@ export function createZoomStage(options) {
   const onUp = () => { dragging = false; stage.classList.remove('is-dragging'); };
   const onKey = (event) => {
     if (event.target && /INPUT|TEXTAREA|SELECT/.test(event.target.tagName)) return;
+    /* Never touch browser shortcuts: Ctrl+R / Cmd+R must still reload the page. */
+    if (event.ctrlKey || event.metaKey || event.altKey) return;
     const key = String(event.key || '').toLowerCase();
     if (key === '+' || key === '=') { event.preventDefault(); zoomIn(); }
     else if (key === '-') { event.preventDefault(); zoomOut(); }
