@@ -23,7 +23,8 @@ export const transferMixin = {
       moveDropReason: '',
       moveClickHandler: null,
       moveClickTimer: 0,
-      treeClipboard: null
+      treeClipboard: null,
+      treeClickGuard: null
     };
   },
   computed: {
@@ -406,6 +407,9 @@ export const transferMixin = {
        implicitly carries every visible row inside it. */
     onTreeNodeSelect(node, event) {
       if (!node) return;
+      const now = Date.now();
+      if (this.treeClickGuard && this.treeClickGuard.path === node.path && now - this.treeClickGuard.at < 40) return;
+      this.treeClickGuard = { path: node.path, at: now };
       const path = normalizePath(node.path);
       const hasCtrl = !!(event && (event.ctrlKey || event.metaKey));
       if (event && event.shiftKey) {
@@ -589,6 +593,26 @@ export const transferMixin = {
       return true;
     },
 
+    onTreeCopy(event) {
+      if (this.clipboardIsTyping(event)) return;
+      event.preventDefault();
+      this.copyTreeSelection('copy');
+    },
+
+    onTreeCut(event) {
+      if (this.clipboardIsTyping(event)) return;
+      event.preventDefault();
+      this.copyTreeSelection('cut');
+    },
+
+    onTreePaste(event) {
+      if (this.clipboardIsTyping(event)) return;
+      event.preventDefault();
+      const target = this.clipboardTargetPath();
+      if (this.treeClipboard) this.pasteTreeClipboard(target);
+      else this.onGlobalPaste(event);
+    },
+
     isTreeClipboardItem(path) {
       if (!this.treeClipboard) return false;
       const clean = normalizePath(path);
@@ -616,6 +640,7 @@ export const transferMixin = {
       const target = normalizePath(targetPath);
       const check = validateMoveTarget(clip.items, target);
       if (!check.ok) { this.notify(check.reason, 'info'); return false; }
+      const expandedBefore = Object.assign({}, this.expanded);
       const targetHandle = await this.dirHandleForPath(target);
       if (!targetHandle) return false;
       let copied = 0;
@@ -636,6 +661,7 @@ export const transferMixin = {
         }
       }
       if (copied && clip.mode === 'cut') {
+        this.treeClipboard = null;
         for (const item of clip.items) {
           try {
             const parent = await this.parentHandleOf(item.path);
@@ -643,12 +669,11 @@ export const transferMixin = {
             this.forgetIndexedPath(item.path);
           } catch (err) { console.warn(err); }
         }
-        this.treeClipboard = null;
       }
       if (copied) {
         const parents = new Set([target, ...clip.items.map(item => dirnameOf(item.path))]);
         for (const parent of parents) await this.refreshDirNode(parent);
-        this.expanded = Object.assign({}, this.expanded, { [target]: true });
+        await this.restoreExpandedTree(expandedBefore, path => path);
       }
       if (copied) this.notify((clip.mode === 'cut' ? '已移动 ' : '已粘贴 ') + copied + ' 项到 ' + (target || '根目录'), 'ok');
       if (failed.length) this.notify('粘贴失败：' + failed[0], 'error');
@@ -801,6 +826,7 @@ export const transferMixin = {
 
     onGlobalPaste(event) {
       if (!this.root || this.clipboardIsTyping(event) || (this.dialog && this.dialog.open)) return;
+      if (event.defaultPrevented) return;
       if (this.treeClipboard) {
         const target = this.resolvePasteTarget();
         event.preventDefault();

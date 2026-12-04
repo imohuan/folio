@@ -154,6 +154,7 @@ export const uiMixin = {
       if (event.key === 'Escape') {
         this.menuOpen = false; this.viewerMenuOpen = false; this.paletteOpen = false;
         this.pluginsOpen = false; this.shortcutsOpen = false; this.dragActive = false;
+        this.treeClipboard = null;
         this.tabMenu = null;
         this.nodeMenu = null;
         this.clearSelection();

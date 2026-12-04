@@ -67,18 +67,21 @@ export const FileNode = {
     rowStyle() { return { paddingLeft: (4 + this.depth * 11) + 'px' }; }
   },
   methods: {
-    click() {
+    click(event) {
       /* Ctrl/Shift clicks are handled by their dedicated handlers below;
          a plain click always re-selects this single row. */
       if (!event || !(event.ctrlKey || event.metaKey || event.shiftKey)) this.$emit('select', { event, node: this.node });
       if (this.isDir) this.$emit('toggle', this.node.path);
       else this.$emit('open', this.node);
+    },
+    modifierClick(event, node) {
+      this.$emit('select', { event, node });
     }
   },
   template: `
     <div class="tree-node">
       <button class="tree-row" :class="{ 'is-active': isActive && !isFocusedItem, 'is-menu': isMenu, 'is-pending': isDir && pending[node.path], 'is-drop': isDropTarget, 'is-drop-invalid': isDropInvalid, 'is-selected': isSelected, 'is-clipboard-item': isClipboardItem, 'is-active-item': isFocusedItem, 'is-paste-target': isPasteTarget || isClipboardTarget, 'is-drop-scope': isDropInside && !isDropTarget }" :style="rowStyle" type="button" :data-path="node.path"
-                @mousedown.left="$emit('move-start', { event: $event, node })" @click="click" @click.ctrl.prevent.stop="$emit('select', { event: $event, node })" @click.meta.prevent.stop="$emit('select', { event: $event, node })" @click.shift.prevent.stop="$emit('select', { event: $event, node })" @contextmenu.prevent.stop="$emit('menu', { event: $event, node })"
+                @mousedown.left="$emit('move-start', { event: $event, node })" @click="click" @click.ctrl.prevent.stop="modifierClick($event, node)" @click.meta.prevent.stop="modifierClick($event, node)" @click.shift.prevent.stop="modifierClick($event, node)" @contextmenu.prevent.stop="$emit('menu', { event: $event, node })"
         :title="node.path || node.name" :aria-expanded="isDir ? isOpen : null">
         <span v-if="isDir" class="tree-row__twist" :class="{ 'is-open': isOpen, 'is-loading': pending[node.path] }">
           <span class="material-symbols-outlined">{{ pending[node.path] ? 'progress_activity' : 'chevron_right' }}</span>

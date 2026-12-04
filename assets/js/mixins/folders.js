@@ -690,7 +690,8 @@ export const folderMixin = {
     /* Clicking the empty area below the tree clears folder selection, so the
        next paste target is obvious. */
     selectTreeRoot(event) {
-      if (event.target && event.target.closest && event.target.closest('.tree-row')) return;
+      const hit = document.elementFromPoint(event.clientX, event.clientY);
+      if (hit && hit.closest && hit.closest('.tree-row')) return;
       this.clearSelection();
     },
 

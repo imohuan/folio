@@ -145,9 +145,22 @@ export const fileMenuMixin = {
       /* A pasted draft only lives in memory. Re-reading the folder must not
          make it disappear while the user is still editing it. */
       const drafts = (node.children || []).filter(child => child.kind === 'file' && (child.draft || child.virtual));
-      node.loaded = false;
-      node.children = null;
-      await this.ensureDirLoaded(node);
+      const previous = node.children || [];
+      const wasLoaded = node.loaded;
+      const fresh = await this.readDirectoryShallow(node.handle, node.path, node);
+      const previousByName = new Map(previous.map(child => [child.name, child]));
+      node.children = fresh.map((child) => {
+        const old = previousByName.get(child.name);
+        if (!old || old.kind !== child.kind) return child;
+        /* Keep already expanded subtrees mounted while refreshing the parent. */
+        return Object.assign({}, child, {
+          loaded: old.loaded,
+          children: old.loaded ? old.children : child.children,
+          handle: old.handle || child.handle
+        });
+      });
+      node.loaded = true;
+      if (!wasLoaded && !fresh.length) node.children = [];
       const liveNames = new Set((node.children || []).map(child => child.name));
       drafts.forEach((child) => { if (!liveNames.has(child.name)) node.children.push(child); });
       this.sortTree(node);

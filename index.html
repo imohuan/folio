@@ -137,6 +137,7 @@
             <div class="sidebar__scroll" ref="treeScroll" role="tree" aria-label="文件目录"
               :class="{ 'is-drop-target': sidebarDropActive || (moveDrag && moveDrag.active) }"
               @dragover="onSidebarDragOver" @dragleave="onSidebarDragLeave" @drop="onSidebarDrop"
+              @copy.prevent="onTreeCopy" @cut.prevent="onTreeCut" @paste.prevent="onTreePaste"
               @mouseover.passive="onTreeHover"
               @pointermove.passive="onTreePointerMove"
               @mouseleave.passive="onTreeHoverLeave"
@@ -485,7 +486,7 @@
               :aria-label="theme === 'dark' ? '切换到浅色' : '切换到深色'">
               <span class="material-symbols-outlined">{{ theme === 'dark' ? 'light_mode' : 'dark_mode' }}</span>
             </button>
-        <span class="welcome__version">v1.53</span>
+        <span class="welcome__version">v1.55</span>
           </span>
         </div>
 
