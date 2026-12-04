@@ -35,3 +35,8 @@ test('successful copy paste also clears the dimmed clipboard state', () => {
   const method = transfer.slice(start, end);
   assert.match(method, /if \(copied\) \{[\s\S]*?this\.treeClipboard = null/);
 });
+
+test('refresh uses the live directory listing when dropping stale file entries', () => {
+  assert.match(fileMenu, /const freshNames = new Set\(fresh\.map\(child => child\.name\)\)/);
+  assert.match(fileMenu, /if \(!freshNames\.has\(rest\)\) this\.filesMap\.delete\(path\)/);
+});

@@ -148,6 +148,9 @@ export const fileMenuMixin = {
       const previous = node.children || [];
       const wasLoaded = node.loaded;
       const fresh = await this.readDirectoryShallow(node.handle, node.path, node);
+      /* The browser can report a stale FileSystemHandle after an external
+         delete/create. Trust the live directory listing for names too. */
+      const freshNames = new Set(fresh.map(child => child.name));
       const previousByName = new Map(previous.map(child => [child.name, child]));
       node.children = fresh.map((child) => {
         const old = previousByName.get(child.name);
@@ -169,6 +172,12 @@ export const fileMenuMixin = {
          every other branch (including a background-index entry) untouched. */
       const live = new Set((node.children || []).map(child => child.path));
       const prefix = dirPath ? dirPath + '/' : '';
+      Array.from(this.filesMap.keys()).forEach((path) => {
+        if (path.indexOf(prefix) !== 0) return;
+        const rest = path.slice(prefix.length);
+        if (rest.includes('/')) return;
+        if (!freshNames.has(rest)) this.filesMap.delete(path);
+      });
       Array.from(this.filesMap.keys()).forEach((path) => {
         if (path.indexOf(prefix) !== 0) return;
         const rest = path.slice(prefix.length);

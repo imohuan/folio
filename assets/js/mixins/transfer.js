@@ -646,6 +646,7 @@ export const transferMixin = {
       let copied = 0;
       const failed = [];
       for (const item of clip.items) {
+        let createdName = '';
         try {
           const parent = await this.parentHandleOf(item.path);
           if (!parent) throw new Error('找不到原文件');
@@ -653,10 +654,14 @@ export const transferMixin = {
             ? await parent.getDirectoryHandle(item.name)
             : await parent.getFileHandle(item.name);
           const name = await this.uniqueNameInDir(target, item.name);
+          createdName = name;
           await this.copyEntryToDirectory(source, targetHandle, name);
           copied++;
         } catch (err) {
           console.warn(err);
+          /* A failed recursive copy can leave a partial target behind. Remove
+             it so the next paste does not report a phantom duplicate. */
+          if (createdName) await targetHandle.removeEntry(createdName, { recursive: true }).catch(() => {});
           failed.push(item.name + '：' + (err.message || err));
         }
       }
