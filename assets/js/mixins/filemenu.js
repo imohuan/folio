@@ -38,6 +38,7 @@ export const fileMenuMixin = {
       if (menu.root) {
         if (action === 'new-file') return this.createEntry(node, 'file');
         if (action === 'new-folder') return this.createEntry(node, 'directory');
+        if (action === 'paste') return this.pasteIntoFolder('');
         return;
       }
       if (action === 'open') { if (node.kind === 'directory') this.toggleFolder(node.path); else this.openFile(node); return; }
@@ -47,6 +48,7 @@ export const fileMenuMixin = {
       if (action === 'delete') return this.deleteNode(node);
       if (action === 'new-file') return this.createEntry(node, 'file');
       if (action === 'new-folder') return this.createEntry(node, 'directory');
+      if (action === 'paste') return this.pasteIntoFolder(this.createTargetPath(node));
       if (action === 'reveal') return this.revealNode(node);
     },
     /* New items go into the clicked folder, or next to a clicked file. */
@@ -138,9 +140,15 @@ export const fileMenuMixin = {
     async refreshDirNode(dirPath) {
       const node = this.findTreeNode(dirPath);
       if (!node || node.kind !== 'directory' || !node.handle) { await this.reloadFolder(); return; }
+      /* A pasted draft only lives in memory. Re-reading the folder must not
+         make it disappear while the user is still editing it. */
+      const drafts = (node.children || []).filter(child => child.kind === 'file' && (child.draft || child.virtual));
       node.loaded = false;
       node.children = null;
       await this.ensureDirLoaded(node);
+      const liveNames = new Set((node.children || []).map(child => child.name));
+      drafts.forEach((child) => { if (!liveNames.has(child.name)) node.children.push(child); });
+      this.sortTree(node);
       if (dirPath) this.expanded = Object.assign({}, this.expanded, { [dirPath]: true });
       /* Only this folder changed: sync its direct children in filesMap, leave
          every other branch (including a background-index entry) untouched. */
@@ -155,6 +163,7 @@ export const fileMenuMixin = {
       (node.children || []).forEach((child) => {
         if (child.kind === 'file') this.filesMap.set(child.path, child);
       });
+      drafts.forEach((child) => { this.filesMap.set(child.path, child); });
     },
     async revealNode(node) {
       if (!node) return;
@@ -283,6 +292,17 @@ export const fileMenuMixin = {
       }
     },
     async deleteNode(node) {
+      if (node && node.draft) {
+        const ok = await this.confirmDialog({
+          title: '放弃临时文件“' + node.name + '”？',
+          message: '它还没有写入磁盘，关闭后内容会丢失。',
+          icon: 'delete', danger: true, confirmText: '放弃'
+        });
+        if (!ok) return;
+        this.discardEditPath(node.path);
+        this.notify('已放弃临时文件', 'ok');
+        return;
+      }
       if (!node.handle) { this.notify('这个文件夹不支持删除操作', 'info'); return; }
       const ok = await this.confirmDialog({
         title: '删除“' + node.name + '”？',

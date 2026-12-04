@@ -10,10 +10,16 @@ export const FileNode = {
     query: String,
     menuPath: String,
     forceOpen: Boolean,
+    dropPath: String,
+    dropActive: Boolean,
+    selectedSet: { type: Object, default: () => ({}) },
+    activeItem: String,
+    pasteTarget: String,
+    pasteMarked: Boolean,
     pending: { type: Object, default: () => ({}) },
     dirty: { type: Object, default: () => ({}) }
   },
-  emits: ['open', 'toggle', 'menu'],
+  emits: ['open', 'toggle', 'menu', 'select'],
   computed: {
     isDir() { return this.node.kind === 'directory'; },
     /* Only the explicit expand state opens a folder. Deriving it from the
@@ -24,6 +30,17 @@ export const FileNode = {
        which file the menu belongs to. */
     isMenu() { return !!this.menuPath && this.menuPath === this.node.path; },
     isDirty() { return !this.isDir && !!this.dirty[this.node.path]; },
+    isDraft() { return !this.isDir && !!(this.node.draft || this.node.virtual); },
+    isDropTarget() { return this.isDir && this.dropPath === this.node.path; },
+    /* Only rows inside the hovered folder tint — its ancestors never do. */
+    isDropInside() {
+      if (!this.dropActive || !this.dropPath || !this.node.path || this.isDropTarget) return false;
+      return this.node.path.indexOf(this.dropPath + '/') === 0;
+    },
+    isSelected() { return !!this.selectedSet[this.node.path]; },
+    /* Plain string compare: one row, one active item. */
+    isFocusedItem() { return this.activeItem === this.node.path; },
+    isPasteTarget() { return this.pasteMarked && !!this.pasteTarget && this.pasteTarget === this.node.path; },
     highlightHtml() {
       const name = this.node.name;
       const query = (this.query || '').trim();
@@ -45,14 +62,17 @@ export const FileNode = {
   },
   methods: {
     click() {
+      /* Ctrl/Shift clicks are handled by their dedicated handlers below;
+         a plain click always re-selects this single row. */
+      if (!event || !(event.ctrlKey || event.metaKey || event.shiftKey)) this.$emit('select', { event, node: this.node });
       if (this.isDir) this.$emit('toggle', this.node.path);
       else this.$emit('open', this.node);
     }
   },
   template: `
     <div class="tree-node">
-      <button class="tree-row" :class="{ 'is-active': isActive, 'is-menu': isMenu, 'is-pending': isDir && pending[node.path] }" :style="rowStyle" type="button" :data-path="node.path"
-        @click="click" @contextmenu.prevent.stop="$emit('menu', { event: $event, node })"
+      <button class="tree-row" :class="{ 'is-active': isActive && !isFocusedItem, 'is-menu': isMenu, 'is-pending': isDir && pending[node.path], 'is-drop': isDropTarget, 'is-selected': isSelected, 'is-active-item': isFocusedItem, 'is-paste-target': isPasteTarget, 'is-drop-scope': isDropInside && !isDropTarget }" :style="rowStyle" type="button" :data-path="node.path"
+                @click="click" @click.ctrl.prevent.stop="$emit('select', { event: $event, node })" @click.meta.prevent.stop="$emit('select', { event: $event, node })" @click.shift.prevent.stop="$emit('select', { event: $event, node })" @contextmenu.prevent.stop="$emit('menu', { event: $event, node })"
         :title="node.path || node.name" :aria-expanded="isDir ? isOpen : null">
         <span v-if="isDir" class="tree-row__twist" :class="{ 'is-open': isOpen, 'is-loading': pending[node.path] }">
           <span class="material-symbols-outlined">{{ pending[node.path] ? 'progress_activity' : 'chevron_right' }}</span>
@@ -60,13 +80,15 @@ export const FileNode = {
         <span v-else class="tree-row__spacer"></span>
         <span class="material-symbols-outlined tree-row__icon">{{ icon }}</span>
         <span class="tree-row__name" v-html="highlightHtml"></span>
+        <span v-if="isDraft" class="tree-row__draft">临时</span>
         <span v-if="isDirty" class="tree-row__dirty" title="有未保存的修改"></span>
         <span class="tree-row__badge">{{ badge }}</span>
+        <span v-if="isPasteTarget" class="tree-row__paste-dot" title="Ctrl+V 将粘贴到这里"></span>
       </button>
       <div v-if="isDir && isOpen && node.children && node.children.length" class="tree-children">
         <file-node v-for="child in node.children" :key="child.path" :node="child" :depth="depth + 1"
-          :active-path="activePath" :expanded="expanded" :query="query" :menu-path="menuPath" :force-open="forceOpen" :pending="pending" :dirty="dirty"
-          @open="$emit('open', $event)" @toggle="$emit('toggle', $event)" @menu="$emit('menu', $event)"></file-node>
+                :active-path="activePath" :expanded="expanded" :query="query" :menu-path="menuPath" :force-open="forceOpen" :drop-path="dropPath" :drop-active="dropActive" :selected-set="selectedSet" :active-item="activeItem" :paste-target="pasteTarget" :paste-marked="pasteMarked" :pending="pending" :dirty="dirty"
+          @open="$emit('open', $event)" @toggle="$emit('toggle', $event)" @menu="$emit('menu', $event)" @select="$emit('select', $event)"></file-node>
       </div>
       <div v-else-if="isDir && isOpen && pending[node.path]" class="tree-loading" aria-hidden="true">
         <span class="tree-loading__bar"></span>

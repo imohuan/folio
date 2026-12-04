@@ -1,6 +1,6 @@
 /* Folio service worker — network first so edits show immediately; cache is offline fallback. */
 
-const VERSION = 'folio-v1.43.3';
+const VERSION = 'folio-v1.44.0';
 const SHELL = [
   './',
   './index.html',
@@ -28,6 +28,7 @@ const SHELL = [
   './assets/js/mixins/edits.js',
   './assets/js/mixins/dialogs.js',
   './assets/js/mixins/filemenu.js',
+  './assets/js/mixins/transfer.js',
   './assets/js/components/settings-panel.js',
   './assets/js/components/folio-dialog.js',
   './assets/js/components/folio-select.js',

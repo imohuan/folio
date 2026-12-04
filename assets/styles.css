@@ -495,7 +495,7 @@ code, pre { font-family: var(--mono); }
   width: 100%;
   height: var(--tree-row, 27px);
   padding-right: 7px;
-  border-radius: 5px;
+  border-radius: 0;
   color: var(--ink-soft);
   font-size: var(--tree-font, 12px);
   text-align: left;
@@ -503,14 +503,24 @@ code, pre { font-family: var(--mono); }
   transition: background .12s var(--ease), color .12s var(--ease);
   white-space: nowrap;
 }
-/* Hover uses text colour only, so the tree stays calm and rows don't flash. */
+/* Open file: bold text only. The left ink bar is reserved for the active
+   item, so the two markers can never be confused. */
 .tree-row:hover { color: var(--ink); }
 .tree-row:focus-visible { outline: 2px solid var(--line-strong); outline-offset: -2px; }
-.tree-row.is-active { background: var(--accent-soft); color: var(--ink); font-weight: 500; }
-.tree-row.is-active::before { content: ''; position: absolute; left: 0; top: 6px; bottom: 6px; width: 2px; border-radius: 2px; background: var(--ink); }
+/* Open file: bold text only. Background is reserved for the selection set. */
+.tree-row.is-active { color: var(--ink); font-weight: 600; }
 /* Right-clicked row: a visible outline so the menu clearly belongs to it. */
 .tree-row.is-menu { background: var(--accent-soft); color: var(--ink); box-shadow: inset 0 0 0 1px var(--line-strong); }
 .tree-row.is-menu::before { content: ''; position: absolute; left: 0; top: 6px; bottom: 6px; width: 2px; border-radius: 2px; background: var(--ink); }
+/* A folder that will receive a dragged file, or a row in the selection. */
+.tree-row.is-drop { background: var(--accent-soft); box-shadow: inset 0 0 0 1px var(--ink-soft); color: var(--ink); }
+.tree-row.is-selected { background: var(--accent-soft); color: var(--ink); }
+/* The active item: the anchor of the next Shift range. It is always marked
+   with the left ink bar — the same marker the open file uses, so a row never
+   shows two markers. The bar sits on top of the selection background. */
+.tree-row.is-active-item::before { content: ''; position: absolute; left: 0; top: 6px; bottom: 6px; width: 2px; border-radius: 2px; background: var(--ink); }
+.tree-row.is-paste-target { background: var(--accent-soft); color: var(--ink); }
+.tree-row__paste-dot { width: 7px; height: 7px; flex-shrink: 0; border-radius: 50%; background: var(--ink); box-shadow: 0 0 0 2px var(--accent-soft); }
 .tree-row__twist { width: 15px; height: 15px; display: grid; place-items: center; border-radius: 3px; color: var(--faint); flex-shrink: 0; }
 .tree-row__twist:hover { color: var(--ink); }
 .tree-row__twist .material-symbols-outlined { font-size: 14px; transition: transform .18s var(--ease); }
@@ -526,6 +536,14 @@ code, pre { font-family: var(--mono); }
 .tree-row.is-pending .tree-row__badge { opacity: 0; }
 .tree-row.is-pending .tree-row__icon { opacity: .45; }
 .tree-row:hover .tree-row__badge { opacity: 1; }
+.tree-row__draft { flex-shrink: 0; font-size: 9px; line-height: 1; color: var(--faint); border: 1px solid var(--line); border-radius: 3px; padding: 2px 3px; }
+
+/* Drop feedback: the tree container itself stays neutral. The hovered folder
+   row gets an outline, and the rows inside it tint, so the highlight covers
+   exactly the subtree that would receive the file. */
+.sidebar__scroll.is-drop-target { background: none; }
+/* Strong enough to read at a glance while dragging. */
+.tree-row.is-drop-scope { background: var(--accent-soft); }
 
 /* Loading a folder: the chevron turns into a spinner and the row says nothing. */
 .tree-row__twist.is-loading .material-symbols-outlined {
@@ -615,7 +633,7 @@ code, pre { font-family: var(--mono); }
 .tabbar__more:hover { background: var(--surface-sunken); color: var(--ink); }
 .tabbar__more .material-symbols-outlined { font-size: 15px; }
 .tabmenu { position: fixed; z-index: 160; min-width: 180px; padding: 5px; background: var(--surface-raised); border: 1px solid var(--line); border-radius: var(--radius-m); box-shadow: var(--shadow-md); }
-.nodmenu { min-width: 200px; max-height: 320px; overflow-y: auto; }
+.nodmenu { min-width: 200px; max-height: calc(100vh - 80px); overflow-y: auto; }
 .nodmenu .popmenu__label { max-width: 190px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .docbar__left { min-width: 0; flex: 1; display: flex; align-items: center; gap: 8px; overflow: hidden; }
 /* The toolbar never shrinks its buttons; the path gives up space first. */

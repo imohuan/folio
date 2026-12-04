@@ -44,7 +44,7 @@ export const tabsMixin = {
           icon: 'warning', danger: true, confirmText: '继续关闭'
         });
         if (!ok) return;
-        dirty.forEach(path => this.forgetEdit(path));
+        dirty.forEach(path => this.discardEditPath(path));
       }
       this.tabs = [];
       if (this.activeFile) this.showOverview();
@@ -58,7 +58,7 @@ export const tabsMixin = {
           icon: 'warning', danger: true, confirmText: '继续关闭'
         });
         if (!ok) return;
-        dirty.forEach(item => this.forgetEdit(item));
+        dirty.forEach(item => this.discardEditPath(item));
       }
       this.tabs = this.tabs.filter(tab => tab.path === path);
       if (!this.activeFile || this.activeFile.path !== path) this.openPath(path);

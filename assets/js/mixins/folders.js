@@ -138,6 +138,7 @@ export const folderMixin = {
       if (this.abortCtrl) this.abortCtrl.abort();
       this.abortCtrl = new AbortController();
       this.dirHandle = handle;
+      this.pasteTargetPath = '';
       this.loading = true;
       this.loadLabel = '正在读取 ' + handle.name;
       this.loadDone = 0;
@@ -548,7 +549,9 @@ export const folderMixin = {
       if (!event.dataTransfer) return;
       if (Array.from(event.dataTransfer.types || []).includes('Files')) {
         event.preventDefault();
-        this.dragActive = true;
+        /* No global overlay while a folder is open: files are meant for the
+           sidebar tree. The welcome page still lights up its dropzone. */
+        if (!this.root) this.dragActive = true;
       }
     },
     onDocDragLeave(event) {
@@ -565,7 +568,13 @@ export const folderMixin = {
         if (typeof item.getAsFileSystemHandle === 'function') {
           try {
             const handle = await item.getAsFileSystemHandle();
-            if (handle && handle.kind === 'directory') { await this.loadDirectoryHandle(handle); return; }
+            if (handle && handle.kind === 'directory') {
+              for (const path of this.dirtyPaths.slice()) {
+                if (!(await this.guardDirty(path))) return;
+              }
+              await this.loadDirectoryHandle(handle);
+              return;
+            }
             if (handle && handle.kind === 'file') {
               const file = await handle.getFile();
               this.loadFileList([new File([file], file.name, { type: file.type, lastModified: file.lastModified })]);
@@ -676,6 +685,13 @@ export const folderMixin = {
     revealFolder(path) {
       this.filter = '';
       this.expandAncestors(path + '/x');
+    },
+
+    /* Clicking the empty area below the tree clears folder selection, so the
+       next paste target is obvious. */
+    selectTreeRoot(event) {
+      if (event.target && event.target.closest && event.target.closest('.tree-row')) return;
+      this.clearSelection();
     },
 
     /* Sidebar "locate" button: open every ancestor of the active file, load the

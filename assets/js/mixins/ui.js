@@ -127,11 +127,15 @@ export const uiMixin = {
       if (meta && key === 'k') { event.preventDefault(); this.openPalette(); return; }
       if (meta && key === 'b') { event.preventDefault(); this.sidebarOpen = !this.sidebarOpen; return; }
       if (meta && key === 'o') { event.preventDefault(); this.pickFolder(); return; }
+      if (meta && key === 'a') { event.preventDefault(); this.selectAllInScope(); return; }
+      if (meta && key === 'i') { event.preventDefault(); this.invertSelectionInScope(); return; }
+      /* Ctrl+I is gone: selection is toggled by clicking rows directly. */
       if (event.key === 'Escape') {
         this.menuOpen = false; this.viewerMenuOpen = false; this.paletteOpen = false;
         this.pluginsOpen = false; this.shortcutsOpen = false; this.dragActive = false;
         this.tabMenu = null;
         this.nodeMenu = null;
+        this.clearSelection();
         return;
       }
       if (meta && (key === 'w' || key === 'W')) {

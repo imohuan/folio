@@ -37,9 +37,15 @@ export const editsMixin = {
     markEdited(path, value, original) {
       const previous = this.edits[path];
       const base = previous && previous.original !== undefined ? previous.original : original;
-      const dirty = value !== base;
+      const draft = !!(previous && previous.draft) || this.isDraftPath(path);
+      /* A virtual file stays pending until it is written to disk, even when
+         its text happens to match the original clipboard content again. */
+      const dirty = draft ? true : value !== base;
       const next = Object.assign({}, this.edits);
-      next[path] = { value, original: base, dirty };
+      next[path] = {
+        value, original: base, dirty,
+        draft
+      };
       this.edits = next;
       return dirty;
     },
@@ -62,6 +68,7 @@ export const editsMixin = {
       const state = this.edits[path];
       const entry = this.filesMap.get(path) || this.findIndexedFile(path);
       if (!state || !entry) { this.notify('没有可保存的修改', 'info'); return false; }
+      if (this.isDraftPath(path)) return this.saveDraft(path);
       if (entry.demo || !entry.handle || typeof entry.handle.createWritable !== 'function') {
         this.notify('这个文件是只读的（示例或一次性选择），无法写回磁盘', 'error');
         return false;
@@ -95,7 +102,7 @@ export const editsMixin = {
       return this.savePath(this.activePath);
     },
     discardEdit(path) {
-      this.forgetEdit(path);
+      this.discardEditPath(path);
       if (this.activeFile && this.activeFile.path === path) {
         this.destroyViewer();
         this.$nextTick(() => this.mountViewer(this.activeFile));
@@ -107,7 +114,7 @@ export const editsMixin = {
       const entry = this.filesMap.get(path) || this.findIndexedFile(path);
       const decision = await this.askUnsaved(entry ? entry.name : path.split('/').pop());
       if (decision === 'cancel') return false;
-      if (decision === 'discard') { this.forgetEdit(path); return true; }
+      if (decision === 'discard') { this.discardEditPath(path); return true; }
       if (decision === 'confirm') return this.savePath(path);
       return false;
     },

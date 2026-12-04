@@ -17,6 +17,7 @@ import { tabsMixin } from './mixins/tabs.js';
 import { editsMixin } from './mixins/edits.js';
 import { dialogsMixin } from './mixins/dialogs.js';
 import { fileMenuMixin } from './mixins/filemenu.js';
+import { transferMixin } from './mixins/transfer.js';
 import { pluginsMixin } from './mixins/plugins.js';
 import { uiMixin } from './mixins/ui.js';
 import { settingsMixin } from './mixins/settings.js';
@@ -39,7 +40,7 @@ registerBuiltins();
 
 const app = Vue.createApp({
   components: { FileNode, FolderMenu, SettingsPanel, FolioDialog, SpaceMap },
-  mixins: [folderMixin, previewMixin, tabsMixin, editsMixin, dialogsMixin, fileMenuMixin, pluginsMixin, uiMixin, settingsMixin],
+  mixins: [folderMixin, previewMixin, tabsMixin, editsMixin, dialogsMixin, fileMenuMixin, transferMixin, pluginsMixin, uiMixin, settingsMixin],
   provide() { return { folioApp: this }; },
   data() {
     return {
@@ -83,6 +84,12 @@ const app = Vue.createApp({
       loadDone: 0,
       loadTotal: 0,
       dragActive: false,
+      selectedPaths: [],
+      lastSelectedPath: '',
+      activeItemPath: '',
+      hoveredPath: '',
+      hoveredFolderPath: '',
+      ctrlPressed: false,
       mountToken: 0,
       cleanupFn: null,
       currentCtx: null,
@@ -107,6 +114,11 @@ const app = Vue.createApp({
     };
   },
   computed: {
+    selectedSet() {
+      const out = {};
+      this.selectedPaths.forEach(path => { out[path] = true; });
+      return out;
+    },
     allFiles() {
       const out = [];
       const walk = (node) => {
@@ -158,7 +170,8 @@ const app = Vue.createApp({
         if (!this.showHidden && node.name.startsWith('.')) return null;
         if (node.kind === 'file') return node;
         const children = (node.children || []).map(prune).filter(Boolean);
-        if (node.loaded && !children.length) return null;
+        /* Keep empty folders visible: the 0 badge already tells the user the
+           folder holds nothing, and hiding it looked like data loss. */
         return Object.assign({}, node, { children });
       };
       return (this.root.children || []).map(prune).filter(Boolean);
@@ -248,6 +261,8 @@ const app = Vue.createApp({
       if (this.$refs.filterInput) this.$refs.filterInput.blur();
     });
     window.addEventListener('keydown', this.onGlobalKeydown);
+    window.addEventListener('keydown', this.onCtrlDown);
+    window.addEventListener('keyup', this.onCtrlUp);
     document.addEventListener('click', this.closeMenus);
     document.addEventListener('pointerdown', this.onDocClickCloseTabMenu);
     document.addEventListener('pointerdown', this.onDocClickCloseNodeMenu);
@@ -256,11 +271,14 @@ const app = Vue.createApp({
     document.addEventListener('dragover', this.onDocDragOver);
     document.addEventListener('dragleave', this.onDocDragLeave);
     document.addEventListener('drop', this.onDocDrop);
+    document.addEventListener('paste', this.onGlobalPaste);
   },
   beforeUnmount() {
     this.destroyViewer();
     if (this.viewerUnsubscribe) this.viewerUnsubscribe();
     window.removeEventListener('keydown', this.onGlobalKeydown);
+    window.removeEventListener('keydown', this.onCtrlDown);
+    window.removeEventListener('keyup', this.onCtrlUp);
     document.removeEventListener('click', this.closeMenus);
     document.removeEventListener('pointerdown', this.onDocClickCloseTabMenu);
     document.removeEventListener('pointerdown', this.onDocClickCloseNodeMenu);
@@ -269,12 +287,15 @@ const app = Vue.createApp({
     document.removeEventListener('dragover', this.onDocDragOver);
     document.removeEventListener('dragleave', this.onDocDragLeave);
     document.removeEventListener('drop', this.onDocDrop);
+    document.removeEventListener('paste', this.onGlobalPaste);
     if (this.abortCtrl) this.abortCtrl.abort();
   },
   methods: {
     escapeHtml, formatSize, extOf,
     applyEditorOptions,
     onBootError(message) { this.notify(message, 'error'); },
+    onCtrlDown(event) { this.onCtrlState(event, event.ctrlKey || event.metaKey); },
+    onCtrlUp(event) { this.onCtrlState(event, false); },
     fileIconFromName(file) { return iconForName(file.name, false); },
     fileKindFromName(file) { return kindForName(file.name); },
     normalize(path) { return normalizePath(path); },
