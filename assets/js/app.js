@@ -24,6 +24,7 @@ import { settingsMixin } from './mixins/settings.js';
 import { loadSettings, applySettings } from './settings.js';
 import * as SettingsModule from './settings.js';
 import { registerServiceWorker } from './pwa.js';
+import { initMaterialIcons } from '../material-icons/icons.js';
 
 // Exposed before viewers register, so plugins can declare their own settings group.
 const FolioSettingsApi = {
@@ -41,7 +42,7 @@ registerBuiltins();
 const app = Vue.createApp({
   components: { FileNode, FolderMenu, SettingsPanel, FolioDialog, SpaceMap },
   mixins: [folderMixin, previewMixin, tabsMixin, editsMixin, dialogsMixin, fileMenuMixin, transferMixin, pluginsMixin, uiMixin, settingsMixin],
-  provide() { return { folioApp: this }; },
+  provide() { return { folioApp: this, materialIconsReady: () => this.materialIconsReady }; },
   data() {
     return {
       root: null,
@@ -252,6 +253,10 @@ const app = Vue.createApp({
   },
   mounted() {
     this.applyTheme(this.theme);
+    initMaterialIcons().then((ok) => {
+      if (ok) this.materialIconsReady = (this.materialIconsReady || 0) + 1;
+    });
+    window.addEventListener('folio-material-icons-changed', this.onMaterialIconsChanged);
     applySettings(this.settings);
     this.applyThemePreference((this.settings.general || {}).theme || 'system');
     if (window.innerWidth <= 860) this.sidebarOpen = false;
@@ -283,6 +288,7 @@ const app = Vue.createApp({
   },
   beforeUnmount() {
     this.destroyViewer();
+    window.removeEventListener('folio-material-icons-changed', this.onMaterialIconsChanged);
     if (this.viewerUnsubscribe) this.viewerUnsubscribe();
     window.removeEventListener('keydown', this.onGlobalKeydown);
     window.removeEventListener('keydown', this.onCtrlDown);
@@ -306,6 +312,7 @@ const app = Vue.createApp({
     onCtrlDown(event) { this.onCtrlState(event, event.ctrlKey || event.metaKey); },
     onCtrlUp(event) { this.onCtrlState(event, false); },
     fileIconFromName(file) { return iconForName(file.name, false); },
+    onMaterialIconsChanged() { this.materialIconsReady = (this.materialIconsReady || 0) + 1; },
     fileKindFromName(file) { return kindForName(file.name); },
     normalize(path) { return normalizePath(path); },
     compareNodes

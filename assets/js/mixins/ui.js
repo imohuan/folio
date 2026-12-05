@@ -1,9 +1,12 @@
 /* Theme, toasts, command palette, keyboard shortcuts, sidebar resizing. */
 import { escapeHtml, extOf, iconForName } from '../core.js';
+import { materialIconClass } from '../../material-icons/icons.js';
 
 export const uiMixin = {
   methods: {
     fileIcon(file) { return iconForName(file.name, false); },
+    hasMaterialIcon(name, isDir) { return !!(this.materialIconsReady && materialIconClass(name, isDir, false)); },
+    materialIconClass(name, isDir, isOpen) { return materialIconClass(name, isDir, isOpen); },
     fileKind(file) { return String(file.kind || ''); },
     formatDate(value) {
       if (!value) return '—';

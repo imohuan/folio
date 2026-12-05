@@ -1,6 +1,6 @@
 /* Folio service worker — network first so edits show immediately; cache is offline fallback. */
 
-const VERSION = 'folio-v1.57.0';
+const VERSION = 'folio-v1.58.0';
 const SHELL = [
   './',
   './index.html',
@@ -12,6 +12,8 @@ const SHELL = [
   './assets/settings.css',
   './assets/dialog.css',
   './assets/favicon.svg',
+  './assets/material-icons/icons.js',
+  './assets/material-icons/icons.json',
   './assets/js/app.js',
   './assets/js/core.js',
   './assets/js/treemap.js',

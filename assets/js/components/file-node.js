@@ -1,4 +1,5 @@
 import { escapeHtml, extOf, iconForName } from '../core.js';
+import { materialIconClass } from '../../material-icons/icons.js';
 
 export const FileNode = {
   name: 'FileNode',
@@ -23,6 +24,7 @@ export const FileNode = {
     dirty: { type: Object, default: () => ({}) }
   },
   emits: ['open', 'toggle', 'menu', 'select', 'move-start'],
+  inject: { getMaterialIconsReady: { from: 'materialIconsReady', default: () => () => 0 } },
   computed: {
     isDir() { return this.node.kind === 'directory'; },
     /* Only the explicit expand state opens a folder. Deriving it from the
@@ -59,6 +61,15 @@ export const FileNode = {
       if (this.isDir) return this.isOpen ? 'folder_open' : 'folder';
       return iconForName(this.node.name, false);
     },
+    materialClass() {
+      return materialIconClass(this.node.name, this.isDir, this.isOpen);
+    },
+    iconStyle() {
+      return this.materialClass && this.isDir && this.isOpen && this.expanded[this.node.path] ? 'background-size: 16px 16px' : '';
+    },
+    hasMaterialIcon() {
+      return !!(this.getMaterialIconsReady() && this.materialClass);
+    },
     badge() {
       if (this.isDir) return this.node.children ? String(this.node.children.length) : '';
       const ext = extOf(this.node.name);
@@ -87,7 +98,7 @@ export const FileNode = {
           <span class="material-symbols-outlined">{{ pending[node.path] ? 'progress_activity' : 'chevron_right' }}</span>
         </span>
         <span v-else class="tree-row__spacer"></span>
-        <span class="material-symbols-outlined tree-row__icon">{{ icon }}</span>
+        <span class="tree-row__icon" :class="hasMaterialIcon ? 'folio-icon ' + materialClass : 'material-symbols-outlined'" :style="iconStyle"><template v-if="!hasMaterialIcon">{{ icon }}</template></span>
         <span class="tree-row__name" v-html="highlightHtml"></span>
         <span v-if="isDraft" class="tree-row__draft">临时</span>
         <span v-if="isDirty" class="tree-row__dirty" title="有未保存的修改"></span>

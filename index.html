@@ -313,7 +313,7 @@
                     :title="tab.path" @click="activateTab(tab.path)"
                     @auxclick.middle.prevent="closeTab(tab.path)"
                     @contextmenu.prevent.stop="openTabMenu($event, tab)">
-                    <span class="material-symbols-outlined tab__icon">{{ fileIcon(tab) }}</span>
+                    <span class="tab__icon" :class="hasMaterialIcon(tab.name, false) ? 'folio-icon ' + materialIconClass(tab.name, false, false) : 'material-symbols-outlined'"><template v-if="!hasMaterialIcon(tab.name, false)">{{ fileIcon(tab) }}</template></span>
                     <span class="tab__name">{{ tab.name }}</span>
                     <span v-if="isDirty(tab.path)" class="tab__dirty" title="未保存"></span>
                     <span class="tab__close material-symbols-outlined" @click.stop="closeTab(tab.path)" title="关闭">close</span>
@@ -430,7 +430,7 @@
                     <div class="panel__head"><h2>最近修改</h2><span class="panel__hint">按时间排序</span></div>
                     <div class="recent-list">
                       <button v-for="f in recentFiles" :key="f.path" class="recent-item" type="button" @click="openPath(f.path)">
-                        <span class="fileglyph" :class="'fileglyph--' + fileKind(f)"><span class="material-symbols-outlined">{{ fileIcon(f) }}</span></span>
+                        <span class="fileglyph" :class="'fileglyph--' + fileKind(f)"><span :class="hasMaterialIcon(f.name, false) ? 'folio-icon ' + materialIconClass(f.name, false, false) : 'material-symbols-outlined'"><template v-if="!hasMaterialIcon(f.name, false)">{{ fileIcon(f) }}</template></span></span>
                         <span class="recent-item__main">
                           <span class="recent-item__name">{{ f.name }}</span>
                           <span class="recent-item__path">{{ f.path }}</span>
@@ -486,7 +486,7 @@
               :aria-label="theme === 'dark' ? '切换到浅色' : '切换到深色'">
               <span class="material-symbols-outlined">{{ theme === 'dark' ? 'light_mode' : 'dark_mode' }}</span>
             </button>
-        <span class="welcome__version">v1.57</span>
+        <span class="welcome__version">v1.58</span>
           </span>
         </div>
 

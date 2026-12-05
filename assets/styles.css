@@ -533,7 +533,7 @@ code, pre { font-family: var(--mono); }
 .tree-row__twist .material-symbols-outlined { font-size: 14px; transition: transform .18s var(--ease); }
 .tree-row__twist.is-open .material-symbols-outlined { transform: rotate(90deg); }
 .tree-row__spacer { width: 15px; flex-shrink: 0; }
-.tree-row__icon { font-size: 15px; color: var(--faint); flex-shrink: 0; }
+.tree-row__icon { width: 15px; height: 15px; font-size: 15px; line-height: 1; color: var(--faint); flex-shrink: 0; background-repeat: no-repeat; background-position: center; background-size: 15px 15px; }
 .tree-row.is-active .tree-row__icon { color: var(--ink-soft); }
 .tree-row__name { overflow: hidden; text-overflow: ellipsis; flex: 1; min-width: 0; }
 .tree-row mark { background: var(--selection); color: inherit; border-radius: 2px; padding: 0 1px; }
@@ -640,7 +640,7 @@ code, pre { font-family: var(--mono); }
 .tab:hover { background: var(--surface-sunken); color: var(--ink-soft); }
 .tab.is-active { background: var(--surface); color: var(--ink); }
 .tab.is-active::after { content: ''; position: absolute; left: 0; right: 0; bottom: -1px; height: 2px; background: var(--ink); }
-.tab__icon { font-size: 13px; color: var(--faint); }
+.tab__icon { width: 15px; height: 15px; font-size: 13px; line-height: 1; color: var(--faint); flex-shrink: 0; background-repeat: no-repeat; background-position: center; background-size: 15px 15px; }
 .tab.is-active .tab__icon { color: var(--ink); }
 .tab__name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tab__close { font-size: 13px; color: var(--faint); width: 16px; height: 16px; display: grid; place-items: center; border-radius: 3px; opacity: 0; }
@@ -766,7 +766,8 @@ button.crumb:hover { background: var(--surface-sunken); color: var(--ink); }
 .recent-item:hover .recent-item__arrow { color: var(--ink); }
 
 .fileglyph { width: 28px; height: 28px; border-radius: 5px; display: grid; place-items: center; background: var(--surface-sunken); color: var(--muted); flex-shrink: 0; border: 1px solid var(--line); }
-.fileglyph .material-symbols-outlined { font-size: 15px; }
+.fileglyph .material-symbols-outlined, .fileglyph .folio-icon { font-size: 15px; width: 18px; height: 18px; line-height: 1; }
+.folio-icon { display: inline-block; flex-shrink: 0; }
 .fileglyph--markdown { background: var(--accent-soft); color: var(--ink); }
 .fileglyph--code { color: var(--ok); }
 .fileglyph--image { color: var(--warn); }
