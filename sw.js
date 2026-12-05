@@ -1,6 +1,6 @@
 /* Folio service worker — network first so edits show immediately; cache is offline fallback. */
 
-const VERSION = 'folio-v1.59.0';
+const VERSION = 'folio-v1.60.0';
 const SHELL = [
   './',
   './index.html',
@@ -64,7 +64,13 @@ const SHELL = [
 self.addEventListener('install', (event) => {
   event.waitUntil(
     caches.open(VERSION)
-      .then((cache) => Promise.allSettled(SHELL.map((url) => cache.add(url))))
+      .then((cache) => Promise.allSettled([
+        ...SHELL.map((url) => cache.add(url)),
+        fetch('./assets/material-icons/icons.json', { cache: 'no-cache' })
+          .then((response) => response.ok ? response.json() : null)
+          .then((data) => Promise.allSettled((data && data.available || []).map((icon) =>
+            cache.add('./assets/material-icons/svg/' + icon))))
+      ]))
       .then(() => self.skipWaiting())
   );
 });
@@ -86,6 +92,10 @@ self.addEventListener('fetch', (event) => {
     event.respondWith(networkFirst(request));
     return;
   }
+  if (url.pathname.endsWith('.svg') && url.pathname.includes('/assets/material-icons/svg/')) {
+    event.respondWith(cacheFirst(request));
+    return;
+  }
   // Same-origin app files must never show a stale build while the server is reachable.
   event.respondWith(networkFirst(request));
 });
@@ -101,4 +111,13 @@ async function networkFirst(request) {
     if (cached) return cached;
     throw err;
   }
+}
+
+async function cacheFirst(request) {
+  const cache = await caches.open(VERSION);
+  const cached = await cache.match(request);
+  if (cached) return cached;
+  const response = await fetch(request, { cache: 'no-cache' });
+  if (response && response.ok) cache.put(request, response.clone());
+  return response;
 }

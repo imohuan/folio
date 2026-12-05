@@ -31,6 +31,34 @@ function buildCache(data) {
   return { data, files, folders, foldersExpanded, available };
 }
 
+function iconRuleNames(data) {
+  const values = [
+    ...Object.values(data.files || {}),
+    ...Object.values(data.folders || {}),
+    ...Object.values(data.foldersExpanded || {}),
+    ...Object.values(data.light && data.light.files || {}),
+    ...Object.values(data.light && data.light.folders || {}),
+    ...Object.values(data.light && data.light.foldersExpanded || {}),
+    data.defaultFile,
+    data.defaultFolder,
+    data.defaultFolderExpanded
+  ];
+  return new Set(values.filter(Boolean));
+}
+
+function preloadImage(url) {
+  const image = new Image();
+  image.src = url;
+  return image;
+}
+
+function preloadRelatedFolderIcons(icon) {
+  if (!icon || !icon.startsWith('folder-')) return;
+  const open = icon.endsWith('-open.svg');
+  const alternate = open ? icon.slice(0, -'-open.svg'.length) + '.svg' : icon.replace(/\.svg$/, '-open.svg');
+  preloadImage(base + alternate);
+}
+
 function isDark() {
   const attr = document.documentElement.getAttribute('data-theme');
   if (attr && attr !== 'system') return attr === 'dark';
@@ -89,10 +117,28 @@ export async function initMaterialIcons() {
   if (!data) return false;
   iconCache = buildCache(data);
   const icons = [...iconCache.available].filter((icon) => icon && !icon.includes('/'));
-  style.textContent = icons.map((icon) =>
+  const ruleNames = iconRuleNames(data);
+  const preload = icons.filter((icon) => ruleNames.has(icon));
+  const lazy = icons.filter((icon) => !ruleNames.has(icon));
+  style.textContent = preload.map((icon) =>
     `.mi-${icon.replace(/\.svg$/, '')}{background-image:url('${base}${icon}')}`).join('\n') +
+    '\n.mi-fallback{background-image:none}' +
+    lazy.map((icon) =>
+      `.mi-${icon.replace(/\.svg$/, '')}{background-image:url('${base}${icon}')}`).join('\n') +
     '\n.folio-icon{display:inline-block;flex-shrink:0;background-repeat:no-repeat;' +
     'background-position:center;background-size:contain;width:18px;height:18px}';
+  preload.forEach((icon) => preloadImage(base + icon));
+  const host = window.Folio && window.Folio.app;
+  if (host && typeof host.$$ === 'function') {
+    host.$$('.folio-icon').forEach((element) => {
+      element.classList.forEach((className) => {
+        if (!className.startsWith('mi-') || className === 'mi-fallback') return;
+        const icon = className.slice(3) + '.svg';
+        preloadImage(base + icon);
+        preloadRelatedFolderIcons(icon);
+      });
+    });
+  }
   refreshTheme();
   window.dispatchEvent(new CustomEvent('folio-material-icons-ready'));
   return true;

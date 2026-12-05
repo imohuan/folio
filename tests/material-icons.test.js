@@ -6,6 +6,10 @@ const path = require('node:path');
 const root = path.resolve(__dirname, '..');
 const iconsDir = path.join(root, 'assets', 'material-icons');
 const theme = JSON.parse(fs.readFileSync(path.join(iconsDir, 'icons.json'), 'utf8'));
+const iconsSource = fs.readFileSync(path.join(iconsDir, 'icons.js'), 'utf8');
+const fileNodeSource = fs.readFileSync(path.join(root, 'assets', 'js', 'components', 'file-node.js'), 'utf8');
+const serviceWorker = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
+const generatorSource = fs.readFileSync(path.join(root, 'scripts', 'make-material-icons.cjs'), 'utf8');
 
 test('material icon rules include common file types', () => {
   const expected = {
@@ -69,4 +73,29 @@ test('default file and folder icons are available', () => {
   for (const icon of [theme.defaultFile, theme.defaultFolder, theme.defaultFolderExpanded]) {
     assert.ok(fs.existsSync(path.join(iconsDir, 'svg', icon)));
   }
+});
+
+test('visible icon rules preload their SVGs instead of waiting for first use', () => {
+  assert.match(iconsSource, /const ruleNames = iconRuleNames\(data\)/);
+  assert.match(iconsSource, /const preload = icons\.filter\(\(icon\) => ruleNames\.has\(icon\)\)/);
+  assert.match(iconsSource, /preload\.forEach\(\(icon\) => preloadImage\(base \+ icon\)\)/);
+  assert.match(iconsSource, /host\.\$\$\('\.folio-icon'\)/);
+  assert.match(iconsSource, /preloadRelatedFolderIcons\(icon\)/);
+});
+
+test('expanded folder icons use the same size as closed folders', () => {
+  assert.doesNotMatch(fileNodeSource, /background-size: 16px 16px/);
+  assert.doesNotMatch(fileNodeSource, /iconStyle\(\)/);
+});
+
+test('service worker caches material SVGs ahead of first render', () => {
+  assert.match(serviceWorker, /data\.available \|\| \[\]/);
+  assert.match(serviceWorker, /cache\.add\('\.\/assets\/material-icons\/svg\/' \+ icon\)/);
+  assert.match(serviceWorker, /cacheFirst\(request\)/);
+});
+
+test('generated SVGs share one standard canvas', () => {
+  assert.match(generatorSource, /function normalizeSvgCanvas/);
+  assert.match(generatorSource, /viewBox="0 0 16 16"/);
+  assert.match(generatorSource, /preserveAspectRatio="xMidYMid meet"/);
 });

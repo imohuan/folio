@@ -1,6 +1,18 @@
 const fs = require('fs');
 const path = require('path');
 
+function normalizeSvgCanvas(sourcePath, outputPath) {
+  let svg = fs.readFileSync(sourcePath, 'utf8');
+  if (/viewBox\s*=\s*["'][^"']+["']/i.test(svg)) {
+    svg = svg.replace(/<svg\b/i, '<svg preserveAspectRatio="xMidYMid meet"');
+  } else if (/<svg\b[^>]*\bwidth\s*=\s*["'][^"']+["']/i.test(svg) && /<svg\b[^>]*\bheight\s*=\s*["'][^"']+["']/i.test(svg)) {
+    svg = svg.replace(/<svg\b/i, '<svg viewBox="0 0 16 16" preserveAspectRatio="xMidYMid meet"');
+  } else {
+    svg = svg.replace(/<svg\b/i, '<svg viewBox="0 0 16 16" preserveAspectRatio="xMidYMid meet"');
+  }
+  fs.writeFileSync(outputPath, svg);
+}
+
 const source = process.argv[2];
 const output = path.resolve(__dirname, '..', 'assets', 'material-icons');
 
@@ -79,7 +91,7 @@ for (const name of iconNames) {
   const definition = theme.iconDefinitions[name];
   const iconPath = definition.iconPath.replace(/^\.\//, '');
   const sourcePath = path.resolve(path.dirname(source), iconPath);
-  fs.copyFileSync(sourcePath, path.join(output, 'svg', name + '.svg'));
+  normalizeSvgCanvas(sourcePath, path.join(output, 'svg', name + '.svg'));
 }
 
 const compact = {
