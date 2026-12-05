@@ -1,14 +1,28 @@
 import { normalizePath, dirnameOf, escapeHtml } from '../core.js';
+import { clampMenuPosition } from './drag-utils.js';
 
 /* Sidebar tree context menu: copy paths, rename, delete, open, download. */
+const NODE_MENU_SIZE = { width: 220, height: 520 };
+const ROOT_MENU_SIZE = { width: 220, height: 210 };
+
 export const fileMenuMixin = {
   methods: {
+    menuPosition(event, size) {
+      return clampMenuPosition(
+        event.clientX,
+        event.clientY,
+        size.width,
+        size.height,
+        window.innerWidth,
+        window.innerHeight
+      );
+    },
     openNodeMenu(event, node) {
       if (!node) return;
       this.menuOpen = false;
       this.viewerMenuOpen = false;
       this.tabMenu = null;
-      this.nodeMenu = { x: Math.min(event.clientX, innerWidth - 220), y: Math.min(event.clientY, innerHeight - 380), node };
+      this.nodeMenu = { ...this.menuPosition(event, NODE_MENU_SIZE), node };
     },
     closeNodeMenu() { this.nodeMenu = null; },
     /* Right-click on the empty part of the tree: only creation at the root. */
@@ -19,8 +33,7 @@ export const fileMenuMixin = {
       this.viewerMenuOpen = false;
       this.tabMenu = null;
       this.nodeMenu = {
-        x: Math.min(event.clientX, innerWidth - 220),
-        y: Math.min(event.clientY, innerHeight - 180),
+        ...this.menuPosition(event, ROOT_MENU_SIZE),
         root: true,
         node: { kind: 'directory', name: this.root.name, path: '', root: true }
       };

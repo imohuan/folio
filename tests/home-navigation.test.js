@@ -6,6 +6,7 @@ const source = readFileSync(new URL('../assets/js/mixins/preview.js', import.met
 const app = readFileSync(new URL('../assets/js/app.js', import.meta.url), 'utf8');
 const fileMenu = readFileSync(new URL('../assets/js/mixins/filemenu.js', import.meta.url), 'utf8');
 const transfer = readFileSync(new URL('../assets/js/mixins/transfer.js', import.meta.url), 'utf8');
+const fileNode = readFileSync(new URL('../assets/js/components/file-node.js', import.meta.url), 'utf8');
 
 test('brand navigation clears folder query and hash without reloading the app', () => {
   const start = source.indexOf('goHome()');
@@ -39,4 +40,24 @@ test('successful copy paste also clears the dimmed clipboard state', () => {
 test('refresh uses the live directory listing when dropping stale file entries', () => {
   assert.match(fileMenu, /const freshNames = new Set\(fresh\.map\(child => child\.name\)\)/);
   assert.match(fileMenu, /if \(!freshNames\.has\(rest\)\) this\.filesMap\.delete\(path\)/);
+});
+
+test('read-only move warnings wait until a real drag starts', () => {
+  const start = transfer.indexOf('beginTreeMove(');
+  const end = transfer.indexOf('updateTreeMove(', start);
+  const method = transfer.slice(start, end);
+  assert.doesNotMatch(method, /示例文件夹是只读的，不能移动/);
+
+  const dragStart = transfer.indexOf('updateTreeMove(');
+  const dragEnd = transfer.indexOf('updateMoveAutoScroll(', dragStart);
+  const dragMethod = transfer.slice(dragStart, dragEnd);
+  assert.match(dragMethod, /示例文件夹是只读的，不能移动/);
+});
+
+test('tree drag uses pointer events and only advances while the button is held', () => {
+  assert.match(fileNode, /@pointerdown\.left="\$emit\('move-start'/);
+  assert.doesNotMatch(fileNode, /@mousedown\.left="\$emit\('move-start'/);
+  const dragStart = transfer.indexOf('updateTreeMove(');
+  const dragEnd = transfer.indexOf('updateMoveAutoScroll(', dragStart);
+  assert.match(transfer.slice(dragStart, dragEnd), /event\.pointerId !== drag\.pointerId \|\| !event\.buttons/);
 });

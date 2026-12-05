@@ -20,6 +20,7 @@ function buildCache(data) {
   const files = Object.create(null);
   const folders = Object.create(null);
   const foldersExpanded = Object.create(null);
+  const available = new Set(data.available || []);
 
   for (const [name, icon] of Object.entries(data.files || {})) files[name.toLowerCase()] = icon;
   for (const [name, icon] of Object.entries(data.folders || {})) folders[name.toLowerCase()] = icon;
@@ -27,7 +28,7 @@ function buildCache(data) {
   for (const [name, icon] of Object.entries(data.light && data.light.files || {})) {
     files['light:' + name.toLowerCase()] = icon;
   }
-  return { data, files, folders, foldersExpanded };
+  return { data, files, folders, foldersExpanded, available };
 }
 
 function isDark() {
@@ -59,7 +60,12 @@ function resolveIcon(name, isDir, isOpen) {
 
 function materialIcon(name, isDir, isOpen) {
   if (!iconCache) return null;
-  const icon = resolveIcon(name, isDir, isOpen);
+  let icon = resolveIcon(name, isDir, isOpen);
+  if (icon && iconCache.available.size && !iconCache.available.has(icon)) {
+    icon = isDir
+      ? (isOpen ? iconCache.data.defaultFolderExpanded : iconCache.data.defaultFolder)
+      : iconCache.data.defaultFile;
+  }
   return icon ? { icon, url: base + icon } : null;
 }
 
@@ -82,9 +88,7 @@ export async function initMaterialIcons() {
   const data = await themePromise;
   if (!data) return false;
   iconCache = buildCache(data);
-  const icons = [...new Set(Object.values(iconCache.files)
-    .concat(Object.values(iconCache.folders), Object.values(iconCache.foldersExpanded))
-    .filter((icon) => icon && !icon.includes('/')))];
+  const icons = [...iconCache.available].filter((icon) => icon && !icon.includes('/'));
   style.textContent = icons.map((icon) =>
     `.mi-${icon.replace(/\.svg$/, '')}{background-image:url('${base}${icon}')}`).join('\n') +
     '\n.folio-icon{display:inline-block;flex-shrink:0;background-repeat:no-repeat;' +

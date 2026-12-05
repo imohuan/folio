@@ -92,7 +92,7 @@ export const FileNode = {
   template: `
     <div class="tree-node">
       <button class="tree-row" :class="{ 'is-active': isActive && !isFocusedItem, 'is-menu': isMenu, 'is-pending': isDir && pending[node.path], 'is-drop': isDropTarget, 'is-drop-invalid': isDropInvalid, 'is-selected': isSelected, 'is-clipboard-item': isClipboardItem, 'is-active-item': isFocusedItem, 'is-paste-target': isPasteTarget || isClipboardTarget, 'is-drop-scope': isDropInside && !isDropTarget }" :style="rowStyle" type="button" :data-path="node.path"
-                @mousedown.left="$emit('move-start', { event: $event, node })" @click="click" @click.ctrl.prevent.stop="modifierClick($event, node)" @click.meta.prevent.stop="modifierClick($event, node)" @click.shift.prevent.stop="modifierClick($event, node)" @contextmenu.prevent.stop="$emit('menu', { event: $event, node })"
+                @pointerdown.left="$emit('move-start', { event: $event, node })" @click="click" @click.ctrl.prevent.stop="modifierClick($event, node)" @click.meta.prevent.stop="modifierClick($event, node)" @click.shift.prevent.stop="modifierClick($event, node)" @contextmenu.prevent.stop="$emit('menu', { event: $event, node })"
         :title="node.path || node.name" :aria-expanded="isDir ? isOpen : null">
         <span v-if="isDir" class="tree-row__twist" :class="{ 'is-open': isOpen, 'is-loading': pending[node.path] }">
           <span class="material-symbols-outlined">{{ pending[node.path] ? 'progress_activity' : 'chevron_right' }}</span>

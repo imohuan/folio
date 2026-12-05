@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { collapseDragSelection, validateMoveTarget, movePreviewOffset, dropParentForRow } from '../assets/js/mixins/drag-utils.js';
+import { collapseDragSelection, validateMoveTarget, movePreviewOffset, dropParentForRow, clampMenuPosition } from '../assets/js/mixins/drag-utils.js';
 
 const entries = [
   { path: 'docs', kind: 'directory' },
@@ -35,6 +35,12 @@ test('allows moving mixed items to root and rejects a no-op parent drop', () => 
 
 test('aligns the preview lower-left corner with the pointer', () => {
   assert.deepEqual(movePreviewOffset(40, 50, 75, 92), { x: 40, y: -42 });
+});
+
+test('keeps context menus inside the viewport', () => {
+  assert.deepEqual(clampMenuPosition(700, 700, 220, 520, 1000, 800), { x: 700, y: 272 });
+  assert.deepEqual(clampMenuPosition(980, 790, 220, 520, 1000, 800), { x: 772, y: 272 });
+  assert.deepEqual(clampMenuPosition(4, 4, 220, 520, 1000, 800), { x: 8, y: 8 });
 });
 
 test('drops a file onto its parent folder and a folder onto itself', () => {

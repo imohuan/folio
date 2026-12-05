@@ -48,10 +48,6 @@ export const transferMixin = {
         return indexed ? Object.assign({}, indexed, { kind: 'file', handle: this.handleMap.get(path) }) : null;
       }).filter(Boolean);
       if (!entries.length || entries.some(entry => entry.draft || entry.virtual || !entry.path)) return;
-      if (this.root.demo || !this.dirHandle) {
-        this.notify(this.root.demo ? '示例文件夹是只读的，不能移动' : '当前文件夹不支持移动内容', 'info');
-        return;
-      }
       this.moveDrag = {
         pointerId: event.pointerId,
         startX: event.clientX,
@@ -81,12 +77,19 @@ export const transferMixin = {
 
     updateTreeMove(event) {
       const drag = this.moveDrag;
-      if (!drag || (drag.pointerId != null && event.pointerId !== drag.pointerId)) return;
+      if (!drag || event.pointerId !== drag.pointerId || !event.buttons) return;
       const dx = event.clientX - drag.startX;
       const dy = event.clientY - drag.startY;
       if (!drag.active && Math.hypot(dx, dy) < 7) return;
       if (!drag.active) {
         drag.active = true;
+        if (this.root.demo || !this.dirHandle) {
+          const reason = this.root.demo ? '示例文件夹是只读的，不能移动' : '当前文件夹不支持移动内容';
+          this.notify(reason, 'info');
+          this.cancelTreeMove();
+          this.clearMoveClickSuppression();
+          return;
+        }
         this.suppressNextMoveClick();
         this.showMovePreview(drag);
       }

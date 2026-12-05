@@ -4,6 +4,15 @@ export function movePreviewOffset(pointerX, pointerY, width, height) {
   return { x: pointerX, y: pointerY - height };
 }
 
+export function clampMenuPosition(pointerX, pointerY, width, height, viewportWidth, viewportHeight, margin = 8) {
+  const limitX = Math.max(margin, viewportWidth - width - margin);
+  const limitY = Math.max(margin, viewportHeight - height - margin);
+  return {
+    x: Math.min(Math.max(pointerX, margin), limitX),
+    y: Math.min(Math.max(pointerY, margin), limitY)
+  };
+}
+
 export function dropParentForRow(path, isFolder) {
   const clean = normalizePath(path);
   return isFolder ? clean : dirnameOf(clean);

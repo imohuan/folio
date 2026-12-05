@@ -49,3 +49,24 @@ test('license notice is included', () => {
   assert.match(notice, /License: MIT/);
   assert.match(notice, /Material Extensions/);
 });
+
+test('every icon rule points to an existing SVG', () => {
+  const targets = [
+    ...Object.values(theme.files),
+    ...Object.values(theme.folders),
+    ...Object.values(theme.foldersExpanded),
+    ...Object.values(theme.light.files)
+  ];
+  for (const icon of new Set(targets.filter(Boolean))) {
+    assert.ok(fs.existsSync(path.join(iconsDir, 'svg', icon)), `missing icon: ${icon}`);
+  }
+});
+
+test('default file and folder icons are available', () => {
+  assert.equal(theme.defaultFile, 'file.svg');
+  assert.equal(theme.defaultFolder, 'folder.svg');
+  assert.equal(theme.defaultFolderExpanded, 'folder-open.svg');
+  for (const icon of [theme.defaultFile, theme.defaultFolder, theme.defaultFolderExpanded]) {
+    assert.ok(fs.existsSync(path.join(iconsDir, 'svg', icon)));
+  }
+});

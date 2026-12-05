@@ -652,7 +652,7 @@ code, pre { font-family: var(--mono); }
 .tabbar__more:hover { background: var(--surface-sunken); color: var(--ink); }
 .tabbar__more .material-symbols-outlined { font-size: 15px; }
 .tabmenu { position: fixed; z-index: 160; min-width: 180px; padding: 5px; background: var(--surface-raised); border: 1px solid var(--line); border-radius: var(--radius-m); box-shadow: var(--shadow-md); }
-.nodmenu { min-width: 200px; max-height: calc(100vh - 80px); overflow-y: auto; }
+.nodmenu { min-width: 200px; max-height: calc(100vh - 16px); overflow-y: auto; }
 .nodmenu .popmenu__label { max-width: 190px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .docbar__left { min-width: 0; flex: 1; display: flex; align-items: center; gap: 8px; overflow: hidden; }
 /* The toolbar never shrinks its buttons; the path gives up space first. */
