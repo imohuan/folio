@@ -111,6 +111,7 @@ const app = Vue.createApp({
       expandAllOn: false,
       viewerRevision: 0,
       viewerToolsCount: 0,
+      materialIconsReady: 0,
       settings: loadSettings(),
       isMac: /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent)
     };

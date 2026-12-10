@@ -15,12 +15,36 @@ function lookup(map, key) {
   return map[key] || null;
 }
 
+/* Upstream themes can list light-only folder icons that this package did not
+   ship. Light folder rules are not applied here, so drop those unused targets
+   instead of preloading files that return 404. */
+function advertisedIcons(data) {
+  const available = new Set(data.available || []);
+  const used = new Set([
+    ...Object.values(data.files || {}),
+    ...Object.values(data.folders || {}),
+    ...Object.values(data.foldersExpanded || {}),
+    ...Object.values(data.light && data.light.files || {}),
+    data.defaultFile,
+    data.defaultFolder,
+    data.defaultFolderExpanded
+  ]);
+  const lightFolders = [
+    ...Object.values(data.light && data.light.folders || {}),
+    ...Object.values(data.light && data.light.foldersExpanded || {})
+  ];
+  lightFolders.forEach((icon) => {
+    if (icon && !used.has(icon)) available.delete(icon);
+  });
+  return available;
+}
+
 function buildCache(data) {
   if (!data) return null;
   const files = Object.create(null);
   const folders = Object.create(null);
   const foldersExpanded = Object.create(null);
-  const available = new Set(data.available || []);
+  const available = advertisedIcons(data);
 
   for (const [name, icon] of Object.entries(data.files || {})) files[name.toLowerCase()] = icon;
   for (const [name, icon] of Object.entries(data.folders || {})) folders[name.toLowerCase()] = icon;

@@ -61,6 +61,29 @@ const SHELL = [
   './plugins/plugins.json'
 ];
 
+/* Match the viewer: keep icons that a real rule uses, and skip light-only
+   folder targets this package does not ship. */
+function advertisedIcons(data) {
+  const available = new Set(data.available || []);
+  const used = new Set([
+    ...Object.values(data.files || {}),
+    ...Object.values(data.folders || {}),
+    ...Object.values(data.foldersExpanded || {}),
+    ...Object.values(data.light && data.light.files || {}),
+    data.defaultFile,
+    data.defaultFolder,
+    data.defaultFolderExpanded
+  ]);
+  const lightFolders = [
+    ...Object.values(data.light && data.light.folders || {}),
+    ...Object.values(data.light && data.light.foldersExpanded || {})
+  ];
+  lightFolders.forEach((icon) => {
+    if (icon && !used.has(icon)) available.delete(icon);
+  });
+  return available;
+}
+
 self.addEventListener('install', (event) => {
   event.waitUntil(
     caches.open(VERSION)
@@ -68,7 +91,7 @@ self.addEventListener('install', (event) => {
         ...SHELL.map((url) => cache.add(url)),
         fetch('./assets/material-icons/icons.json', { cache: 'no-cache' })
           .then((response) => response.ok ? response.json() : null)
-          .then((data) => Promise.allSettled((data && data.available || []).map((icon) =>
+          .then((data) => Promise.allSettled((data ? [...advertisedIcons(data)] : []).map((icon) =>
             cache.add('./assets/material-icons/svg/' + icon))))
       ]))
       .then(() => self.skipWaiting())

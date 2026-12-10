@@ -62,10 +62,11 @@ export const FileNode = {
       return iconForName(this.node.name, false);
     },
     materialClass() {
+      if (!this.getMaterialIconsReady()) return '';
       return materialIconClass(this.node.name, this.isDir, this.isOpen);
     },
     hasMaterialIcon() {
-      return !!(this.getMaterialIconsReady() && this.materialClass);
+      return !!this.materialClass;
     },
     badge() {
       if (this.isDir) return this.node.children ? String(this.node.children.length) : '';

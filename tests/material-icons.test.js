@@ -89,9 +89,23 @@ test('expanded folder icons use the same size as closed folders', () => {
 });
 
 test('service worker caches material SVGs ahead of first render', () => {
-  assert.match(serviceWorker, /data\.available \|\| \[\]/);
+  assert.match(serviceWorker, /function advertisedIcons\(data\)/);
+  assert.match(serviceWorker, /\[\.\.\.advertisedIcons\(data\)\]/);
   assert.match(serviceWorker, /cache\.add\('\.\/assets\/material-icons\/svg\/' \+ icon\)/);
   assert.match(serviceWorker, /cacheFirst\(request\)/);
+});
+
+test('unused light folder targets are not advertised or preloaded', () => {
+  assert.match(iconsSource, /function advertisedIcons\(data\)/);
+  assert.match(iconsSource, /available\.delete\(icon\)/);
+  assert.match(iconsSource, /const available = advertisedIcons\(data\)/);
+});
+
+test('tree rows switch to SVG icons after the icon set loads', () => {
+  const appSource = fs.readFileSync(path.join(root, 'assets', 'js', 'app.js'), 'utf8');
+  assert.match(appSource, /materialIconsReady: 0/);
+  assert.match(fileNodeSource, /if \(!this\.getMaterialIconsReady\(\)\) return ''/);
+  assert.match(fileNodeSource, /hasMaterialIcon\(\) \{\s*return !!this\.materialClass;/);
 });
 
 test('generated SVGs share one standard canvas', () => {
