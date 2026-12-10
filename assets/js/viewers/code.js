@@ -92,7 +92,10 @@ export async function mountCode(el, ctx, options) {
     editor.addAction({
       id: 'folio-copy-all',
       label: '复制全文',
-      keybindings: [monaco.KeyMod.CtrlCmd | monaco.KeyCode.KeyC],
+      /* No keybinding on purpose. Binding Ctrl/⌘+C here replaced Monaco's own
+         "copy the selection" with "copy the whole file", so selecting a line
+         and pressing Ctrl+C copied everything. The action stays available in
+         the editor's right-click menu and as the toolbar button. */
       run: async () => {
         let full = source;
         try { full = await (await ctx.blob()).text(); } catch (err) { /* loaded source */ }

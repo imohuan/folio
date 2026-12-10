@@ -1,5 +1,5 @@
 /* Theme, toasts, command palette, keyboard shortcuts, sidebar resizing. */
-import { escapeHtml, extOf, iconForName } from '../core.js';
+import { escapeHtml, extOf, iconForName, isEditableNode } from '../core.js';
 import { materialIconClass } from '../../material-icons/icons.js';
 
 export const uiMixin = {
@@ -116,9 +116,13 @@ export const uiMixin = {
       window.addEventListener('pointercancel', up);
     },
     resetSidebarWidth() { this.sidebarWidth = 312; localStorage.setItem('folio.sidebarWidth', '312'); },
+    /* Every keyboard and clipboard entry point asks the same question:
+       "is the user typing right now?" so the tree never steals editor keys. */
+    isEditableTarget(event) {
+      return isEditableNode(event && event.target);
+    },
     onGlobalKeydown(event) {
-      const tag = (event.target && event.target.tagName) || '';
-      const typing = /INPUT|TEXTAREA|SELECT/.test(tag) || (event.target && event.target.isContentEditable);
+      const typing = this.isEditableTarget(event);
       const meta = this.isMac ? event.metaKey : event.ctrlKey;
       const key = String(event.key || '').toLowerCase();
       /* Ctrl/⌘+S saves the active editor buffer, wherever focus is. */
@@ -130,6 +134,10 @@ export const uiMixin = {
       if (meta && key === 'k') { event.preventDefault(); this.openPalette(); return; }
       if (meta && key === 'b') { event.preventDefault(); this.sidebarOpen = !this.sidebarOpen; return; }
       if (meta && key === 'o') { event.preventDefault(); this.pickFolder(); return; }
+      /* An editable editor owns Ctrl+C / X / V / A / I. Without this guard the
+         tree steals them: a copy turns into "已复制 N 项" and a paste writes
+         files instead of text. */
+      if (typing && meta && ['c', 'v', 'x', 'a', 'i'].includes(key)) return;
       if (meta && key === 'c') {
         if (this.selectedPaths.length || this.activeItemPath) {
           event.preventDefault();
@@ -167,6 +175,7 @@ export const uiMixin = {
         if (this.activeFile) { event.preventDefault(); this.closeTab(this.activeFile.path); }
         return;
       }
+      /* Plain typing keys never reach the tree shortcuts below. */
       if (typing) return;
       /* Delete removes the current selection (files and/or folders). */
       if (event.key === 'Delete' && this.selectedPaths.length) {

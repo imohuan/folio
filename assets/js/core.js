@@ -169,6 +169,31 @@ export function shell(className) {
   return node;
 }
 
+function matchesEditableNode(node) {
+  if (!node || node.nodeType !== 1) return false;
+  if (node.isContentEditable) return true;
+  if (/^(INPUT|TEXTAREA|SELECT)$/.test(node.tagName || '')) return true;
+  return !!(node.closest && node.closest('input, textarea, select, [contenteditable="true"], [contenteditable=""], .monaco-editor'));
+}
+
+/* True when the element owns text input: a form field, a contenteditable
+   region, or the Monaco editor's hidden textarea. Tree shortcuts and the
+   global clipboard listeners must leave these alone, otherwise Ctrl+C / X /
+   V / A / I inside the editor are stolen by the file tree.
+   A clipboard or key event often reports `body` as its target while the real
+   focus sits in the editor, so a bare body target falls back to the focused
+   element. */
+export function isEditableNode(target) {
+  const node = target && target.nodeType === 1 ? target : (target && target.parentElement) || null;
+  if (!node) return false;
+  if (matchesEditableNode(node)) return true;
+  const doc = node.ownerDocument;
+  if (!doc) return false;
+  if (node !== doc.body && node !== doc.documentElement) return false;
+  const active = doc.activeElement;
+  return !!active && active !== node && matchesEditableNode(active);
+}
+
 export function copyText(text) {
   if (navigator.clipboard && window.isSecureContext) return navigator.clipboard.writeText(text);
   return new Promise((resolve, reject) => {

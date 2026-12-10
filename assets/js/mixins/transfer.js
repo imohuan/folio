@@ -1,4 +1,4 @@
-import { dirnameOf, normalizePath, joinPath, viewers } from '../core.js';
+import { dirnameOf, normalizePath, joinPath, viewers, isEditableNode } from '../core.js';
 import { collapseDragSelection, validateMoveTarget, movePreviewOffset, dropParentForRow } from './drag-utils.js';
 
 /* Files dropped from the desktop and clipboard content. Writes always go
@@ -554,7 +554,10 @@ export const transferMixin = {
     },
 
     onCtrlState(event, pressed) {
-      if (event && /INPUT|TEXTAREA/.test((event.target && event.target.tagName) || '')) return;
+      /* Pressing Ctrl inside an editor must not paint the paste dot. Releasing
+         it always clears the mark, even when focus already moved into an
+         editor, so the dot can never get stuck on a row. */
+      if (pressed && this.isEditableTarget(event)) return;
       this.ctrlPressed = pressed;
       /* The dot only makes sense while the pointer sits on a tree row. When
          Ctrl is pressed outside the tree, the stale hover from the last
@@ -597,19 +600,19 @@ export const transferMixin = {
     },
 
     onTreeCopy(event) {
-      if (this.clipboardIsTyping(event)) return;
+      if (this.isEditableTarget(event)) return;
       event.preventDefault();
       this.copyTreeSelection('copy');
     },
 
     onTreeCut(event) {
-      if (this.clipboardIsTyping(event)) return;
+      if (this.isEditableTarget(event)) return;
       event.preventDefault();
       this.copyTreeSelection('cut');
     },
 
     onTreePaste(event) {
-      if (this.clipboardIsTyping(event)) return;
+      if (this.isEditableTarget(event)) return;
       event.preventDefault();
       const target = this.clipboardTargetPath();
       if (this.treeClipboard) this.pasteTreeClipboard(target);
@@ -826,15 +829,14 @@ export const transferMixin = {
       if (entry.handle) this.handleMap.set(entry.path, entry.handle);
     },
 
-    clipboardIsTyping(event) {
-      const target = event.target;
-      if (!target || target === document.body || target === document.documentElement) return false;
-      if (target.closest && target.closest('input, textarea, select, [contenteditable="true"], .monaco-editor')) return true;
-      return false;
+    /* One shared question for every clipboard path: is the user typing in an
+       editor right now? When yes, the tree must not react at all. */
+    isEditableTarget(event) {
+      return isEditableNode(event && event.target);
     },
 
     onGlobalPaste(event) {
-      if (!this.root || this.clipboardIsTyping(event) || (this.dialog && this.dialog.open)) return;
+      if (!this.root || this.isEditableTarget(event) || (this.dialog && this.dialog.open)) return;
       if (event.defaultPrevented) return;
       if (this.treeClipboard) {
         const target = this.resolvePasteTarget();
