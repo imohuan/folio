@@ -1,5 +1,5 @@
 import {
-  HEAVY_DIRS, compareNodes, normalizePath, dbGet, dbSet
+  Folio, HEAVY_DIRS, compareNodes, normalizePath, dbGet, dbSet
 } from '../core.js';
 
 /* Folder sources: lazy directory tree, background search index, recent handle. */
@@ -86,6 +86,9 @@ export const folderMixin = {
       const name = this.folderQueryName();
       if (!name) return false;
       if (name === 'demo') { await this.loadDemo(); return true; }
+      /* 已经是这个文件夹、或正有一次读取在进行（例如 provider 宿主刚发起打开）：不要读两遍。 */
+      if (this.root && this.root.name === name) return true;
+      if (this.loading) return false;
       const entry = (this.recentFolders || []).find(item => item.name === name);
       if (!entry || !entry.handle) {
         this.notify('这个文件夹需要重新授权，请从历史文件夹里打开“' + name + '”', 'info');
@@ -116,6 +119,20 @@ export const folderMixin = {
       for (const path of this.dirtyPaths.slice()) {
         if (!(await this.guardDirty(path))) return;
       }
+      /* 有 FS provider（外部注册，如桌面软件的后端）时，文件夹来源由 provider 给。 */
+      if (Folio.fs.active()) {
+        try {
+          const handle = await Folio.fs.pick();
+          if (!handle) { this.notify('当前文件来源没有可选择的文件夹', 'info'); return; }
+          await this.loadDirectoryHandle(handle);
+          return;
+        } catch (err) {
+          if (err && err.name === 'AbortError') return;
+          console.warn(err);
+          this.notify('选择文件夹失败：' + (err.message || err), 'error');
+          return;
+        }
+      }
       if (window.showDirectoryPicker) {
         try {
           /* Read-write keeps rename/delete/save working later without another prompt. */
@@ -135,9 +152,13 @@ export const folderMixin = {
 
     async loadDirectoryHandle(handle, options) {
       const opts = options || {};
+      this.stopFsWatch();
       if (this.abortCtrl) this.abortCtrl.abort();
       this.abortCtrl = new AbortController();
       this.dirHandle = handle;
+      /* this.dirHandle 读出来是 Vue 的响应式代理（和传进来的原始句柄不 ===）；
+         监听 / 异步回调里比较身份一律用原始句柄。 */
+      this._fsDirHandle = handle;
       this.pasteTargetPath = '';
       this.loading = true;
       this.loadLabel = '正在读取 ' + handle.name;
@@ -148,12 +169,17 @@ export const folderMixin = {
         root.children = await this.readDirectoryShallow(handle, '', root);
         root.loaded = true;
         this.indexEntries = [];
+        this.indexCursor = 0;
         this.handleMap = new Map();
         this.commitRoot(root, this.collectEntries(root));
         if (!opts.fromQuery) this.setFolderQuery(handle.name);
         this.saveRecentFolder(handle);
+        await this.refreshRecentList().catch(() => {});
         if (!opts.quiet) this.notify('已打开 ' + handle.name + '，展开目录时再读取内容', 'ok');
-        this.buildSearchIndex(handle);
+        /* 索引建完后才开始监听变化（需要 index() 给的游标）。 */
+        Promise.resolve(this.buildSearchIndex(handle))
+          .then(() => { if (this._fsDirHandle === handle) this.startFsWatch(handle); })
+          .catch(() => {});
       } catch (err) {
         if (err && err.name === 'AbortError') this.notify('已取消读取', 'info');
         else {
@@ -176,14 +202,20 @@ export const folderMixin = {
           if (this.skipHeavy && HEAVY_DIRS.includes(child.name)) { skipped++; continue; }
           children.push({ kind: 'directory', name: child.name, path, children: null, loaded: false, handle: child });
         } else {
-          let file = null;
-          try { file = await child.getFile(); } catch (err) { /* vanished */ }
+          /* provider 句柄自带 __meta（目录列表里已经有大小 / 修改时间 / 类型），
+             不必再逐个 getFile()；只有原生句柄才读一次 File 拿元数据。 */
+          let meta = child.__meta || null;
+          if (!meta) {
+            let file = null;
+            try { file = await child.getFile(); } catch (err) { /* vanished */ }
+            meta = { size: file ? file.size : 0, lastModified: file ? file.lastModified : 0, type: file ? file.type : '' };
+          }
           children.push({
             kind: 'file', name: child.name, path,
-            size: file ? file.size : 0,
-            lastModified: file ? file.lastModified : 0,
-            type: file ? file.type : '',
-            file, handle: child, dirPath
+            size: meta.size || 0,
+            lastModified: meta.lastModified || 0,
+            type: meta.type || '',
+            handle: child, dirPath
           });
         }
       }
@@ -246,6 +278,42 @@ export const folderMixin = {
       const ctrl = this.abortCtrl;
       const state = { running: true, scanned: 0, dirs: 0, skipped: 0, error: '' };
       this.indexState = state;
+      const provider = rootHandle && rootHandle.__fsProvider;
+      if (provider && typeof provider.index === 'function') {
+        /* provider 自带全量索引：一次调用拿到全部条目 + 变化游标，不再逐目录、逐文件 walk。 */
+        try {
+          const res = await provider.index(rootHandle.__fsRoot);
+          if (ctrl && ctrl.signal.aborted) throw Object.assign(new Error('aborted'), { name: 'AbortError' });
+          const indexed = [];
+          let dirs = 0;
+          for (const it of ((res && res.items) || [])) {
+            if (!it || !it.path) continue;
+            if (it.kind === 'directory') { dirs++; continue; }
+            if (!this.showHidden && it.name.startsWith('.')) continue;
+            indexed.push({
+              kind: 'file', name: it.name, path: normalizePath(it.path), size: it.size || 0,
+              lastModified: it.mtime != null ? it.mtime : (it.lastModified || 0), type: it.type || '',
+              token: it.token || '',
+              dirPath: it.path.includes('/') ? it.path.slice(0, it.path.lastIndexOf('/')) : '', indexed: true
+            });
+          }
+          indexed.sort((a, b) => a.path.localeCompare(b.path, 'zh-CN'));
+          this.indexEntries = indexed;
+          this.indexCursor = res && res.cursor != null ? res.cursor : 0;
+          this.handleMap = new Map();
+          state.scanned = indexed.length;
+          state.dirs = dirs;
+          if (res && res.skipped) state.skipped = res.skipped;
+        } catch (err) {
+          if (err && err.name === 'AbortError') state.error = 'cancelled';
+          else { console.warn(err); state.error = err.message || String(err); }
+          this.indexEntries = [];
+        } finally {
+          state.running = false;
+          this.indexState = Object.assign({}, state);
+        }
+        return;
+      }
       const entries = [];
       const handles = new Map();
 
@@ -293,7 +361,121 @@ export const folderMixin = {
       }
     },
 
+    /* ---- provider 变化监听：展开着的目录只改对应位置；没展开的只更新索引 ---- */
+    startFsWatch(handle) {
+      this.stopFsWatch();
+      const provider = handle && handle.__fsProvider;
+      if (!provider || typeof provider.changes !== 'function') return;
+      const root = handle.__fsRoot;
+      const pollMs = Math.max(400, Number(provider.pollMs) || 1500);
+      let cursor = this.indexCursor || 0;
+      let busy = false;
+      const tick = async () => {
+        if (busy || this._fsDirHandle !== handle || !this.root) return;
+        busy = true;
+        try {
+          const res = await provider.changes(root, cursor);
+          if (!res || this._fsDirHandle !== handle) return;
+          if (res.cursor != null) cursor = res.cursor;
+          const changes = Array.isArray(res.changes) ? res.changes : [];
+          if (changes.length) this.applyFsChanges(changes);
+        } catch (err) { /* 后端暂时不可用：下一轮再试 */ }
+        finally { busy = false; }
+      };
+      const timer = setInterval(tick, pollMs);
+      this._fsWatch = { handle, timer };
+    },
+
+    stopFsWatch() {
+      if (this._fsWatch) { clearInterval(this._fsWatch.timer); this._fsWatch = null; }
+    },
+
+    applyFsChanges(changes) {
+      if (!this.root || !Array.isArray(changes) || changes.length === 0) return;
+      const rootHandle = this._fsDirHandle || this.dirHandle;
+      const byPath = new Map(this.indexEntries.map((entry) => [entry.path, entry]));
+      let indexDirty = false;
+      const touchedDirs = new Set();
+      for (const ch of changes) {
+        const path = normalizePath(ch && ch.path);
+        if (!path) continue;
+        const name = ch.name || path.split('/').pop();
+        const dirPath = path.includes('/') ? path.slice(0, path.lastIndexOf('/')) : '';
+        const event = ch.event || 'change';
+        if (event === 'remove') {
+          if (byPath.delete(path)) indexDirty = true;
+        } else if ((ch.kind || 'file') === 'file') {
+          byPath.set(path, {
+            kind: 'file', name, path, size: ch.size || 0,
+            lastModified: ch.mtime != null ? ch.mtime : (ch.lastModified || 0),
+            type: ch.type || '', token: ch.token || '', dirPath, indexed: true
+          });
+          indexDirty = true;
+        }
+        touchedDirs.add(dirPath);
+      }
+      if (indexDirty) {
+        this.indexEntries = Array.from(byPath.values()).sort((a, b) => a.path.localeCompare(b.path, 'zh-CN'));
+      }
+      for (const dirPath of touchedDirs) {
+        const parent = dirPath === '' ? this.root : this.findTreeNode(dirPath);
+        /* 没展开 / 没加载过的目录不动树：展开时 readDirectoryShallow 读到的就是最新内容。 */
+        if (!parent || parent.kind !== 'directory' || !parent.loaded || !Array.isArray(parent.children)) continue;
+        for (const ch of changes) {
+          const path = normalizePath(ch && ch.path);
+          if (!path) continue;
+          const chDir = path.includes('/') ? path.slice(0, path.lastIndexOf('/')) : '';
+          if (chDir !== dirPath) continue;
+          const name = ch.name || path.split('/').pop();
+          const at = parent.children.findIndex((child) => child.name === name);
+          const event = ch.event || 'change';
+          if (event === 'remove') {
+            if (at >= 0) parent.children.splice(at, 1);
+            if (this.filesMap.has(path)) this.filesMap.delete(path);
+            if ((ch.kind || '') === 'directory') {
+              const prefix = path + '/';
+              Array.from(this.filesMap.keys()).forEach((key) => { if (key.indexOf(prefix) === 0) this.filesMap.delete(key); });
+            }
+            continue;
+          }
+          if ((ch.kind || 'file') === 'directory') {
+            if (at < 0) {
+              const node = { kind: 'directory', name, path, children: null, loaded: false, handle: Folio.fs.handleAt(rootHandle, path, null, 'directory') };
+              let i = 0;
+              while (i < parent.children.length && compareNodes(parent.children[i], node) <= 0) i++;
+              parent.children.splice(i, 0, node);
+            }
+            continue;
+          }
+          const lastModified = ch.mtime != null ? ch.mtime : (ch.lastModified || 0);
+          if (at >= 0) {
+            const old = parent.children[at];
+            old.size = ch.size || 0;
+            old.lastModified = lastModified;
+            if (ch.type) old.type = ch.type;
+            /* 句柄的 __meta.token 是旧版本号：换成带新 token 的句柄，保存时才不会拿旧校验值去写。 */
+            const fresh = Folio.fs.handleAt(rootHandle, path, ch, 'file');
+            if (fresh) old.handle = fresh;
+            /* 陈旧的 File 缓存丢掉，下次打开重读最新内容。 */
+            if (old.file) old.file = null;
+            if (old.blob) old.blob = null;
+          } else {
+            const entry = {
+              kind: 'file', name, path, size: ch.size || 0, lastModified, type: ch.type || '',
+              handle: Folio.fs.handleAt(rootHandle, path, ch, 'file'), dirPath
+            };
+            let i = 0;
+            while (i < parent.children.length && compareNodes(parent.children[i], entry) <= 0) i++;
+            parent.children.splice(i, 0, entry);
+            this.filesMap.set(path, parent.children[i]);
+          }
+        }
+      }
+    },
+
     async saveRecentFolder(handle) {
+      /* provider 的根就是 provider 自己给的（如桌面软件整理的目录），不存 IndexedDB 句柄。 */
+      if (handle && handle.__fsProvider) return;
       try {
         const list = await this.readRecentList();
         const kept = [];
@@ -326,6 +508,22 @@ export const folderMixin = {
     },
 
     async refreshRecentList() {
+      const provider = Folio.fs.active();
+      if (provider && typeof provider.roots === 'function') {
+        /* 历史文件夹列表直接来自 provider 的根（不依赖 IndexedDB 里存的句柄）。 */
+        let roots = [];
+        try { roots = await provider.roots(); } catch (err) { roots = []; }
+        const rows = (roots || []).map((ref) => ({
+          name: (ref && ref.name) || provider.name || '文件夹',
+          at: Number(ref && ref.at) || 0,
+          permission: 'granted',
+          handle: Folio.fs.rootHandle(provider, ref),
+          provider: provider.id
+        }));
+        this.recentFolders = rows;
+        this.recent = rows[0] || null;
+        return;
+      }
       const list = await this.readRecentList();
       const rows = [];
       for (const item of list) {
@@ -371,6 +569,10 @@ export const folderMixin = {
 
     async removeRecent(entry) {
       if (!entry) return;
+      if (entry.provider || (entry.handle && entry.handle.__fsProvider)) {
+        this.notify('这个文件夹由当前文件来源提供，不能从列表移除', 'info');
+        return;
+      }
       try {
         const list = await this.readRecentList();
         const next = list.filter(item => item.name !== entry.name);
@@ -665,7 +867,7 @@ export const folderMixin = {
       const target = normalizePath(path);
       const hit = this.indexEntries.find(entry => entry.path === target);
       if (!hit) return null;
-      const handle = this.handleMap.get(target);
+      const handle = (this.handleMap && this.handleMap.get(target)) || Folio.fs.handleAt(this.dirHandle, target, hit);
       return Object.assign({}, hit, { handle: handle || hit.handle, indexed: true });
     },
 

@@ -9,6 +9,10 @@
   <script>
     (function () {
       try {
+        /* 被宿主（文件桌面）嵌进 iframe 时进入「软件端」界面：无 logo、顶栏带索引状态 + 窗口控件。 */
+        if (window.parent && window.parent !== window) document.documentElement.classList.add('is-embedded');
+      } catch (err) { /* ignore */ }
+      try {
         var saved = localStorage.getItem('folio.theme');
         var theme = saved || (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
         document.documentElement.setAttribute('data-theme', theme);
@@ -44,6 +48,7 @@
   <link rel="stylesheet" href="assets/pages.css">
   <link rel="stylesheet" href="assets/settings.css">
   <link rel="stylesheet" href="assets/dialog.css">
+  <link rel="stylesheet" href="assets/embedded.css">
 </head>
 
 <body>
@@ -62,7 +67,7 @@
 <div class="shell" v-if="root" :class="{ 'is-collapsed': !sidebarOpen }" :style="{ '--sidebar-w': sidebarWidth + 'px' }">
   <!-- Left column: its own bar sits above the tree. Resizing only changes this column. -->
   <div class="shell__side">
-    <header class="appbar appbar--side">
+    <header class="appbar appbar--side" @pointerdown="startWindowDrag" @dblclick="toggleWindowMax">
       <div class="appbar__col" :class="{ 'is-collapsed': !sidebarOpen }">
             <div class="brand" @click="goHome" role="button" tabindex="0" title="回到主页" @keydown.enter="goHome">
               <span class="brand__mark" aria-hidden="true">
@@ -156,7 +161,7 @@
             </div>
 
             <div class="sidebar__foot">
-              <div class="index-state" v-if="indexState.running || indexEntries.length">
+              <div class="index-state" v-if="!embedded && (indexState.running || indexEntries.length)">
                 <span class="index-state__dot" :class="{ 'is-running': indexState.running }"></span>
                 <span class="flex-1 truncate">{{ indexState.running ? '后台索引中 · ' + indexState.scanned.toLocaleString() : indexEntries.length.toLocaleString() + ' 个文件可搜索' }}</span>
                 <span class="index-state__dirs" v-if="indexState.running">{{ indexState.dirs.toLocaleString() }} 目录</span>
@@ -232,7 +237,7 @@
     <!-- While dragging the splitter this sheet sits over the document so an
          iframe preview can never swallow the pointer. -->
     <div v-if="resizing" class="resize-shield" aria-hidden="true"></div>
-    <header class="appbar appbar--doc">
+    <header class="appbar appbar--doc" @pointerdown="startWindowDrag" @dblclick="toggleWindowMax">
       <div class="appbar__main">
               <template v-if="root">
                 <div class="crumbs" aria-label="当前位置">
@@ -299,6 +304,13 @@
                 :aria-pressed="tocOpen">
                 <span class="material-symbols-outlined">{{ tocOpen ? 'right_panel_close' : 'right_panel_open' }}</span>
               </button>
+              <!-- 软件端顶栏即窗口状态栏：索引状态（原来在侧栏底部）+ 三个窗口控件 -->
+              <span v-if="embedded" class="appbar__index appbar__index--status"
+                :title="indexState.running ? '后台索引中' : indexEntries.length + ' 个文件可搜索'" role="status">
+                <span class="appbar__index-dot" :class="{ 'is-running': indexState.running }"></span>
+                <span>{{ indexState.running ? '索引中 ' + indexState.scanned.toLocaleString() : (indexEntries.length ? indexEntries.length.toLocaleString() + ' 个文件' : '就绪') }}</span>
+              </span>
+              <folio-window-controls v-if="embedded"></folio-window-controls>
             </div>
     </header>
     <div v-if="sidebarOpen" class="scrim" @click="sidebarOpen = false"></div>
@@ -486,7 +498,7 @@
               :aria-label="theme === 'dark' ? '切换到浅色' : '切换到深色'">
               <span class="material-symbols-outlined">{{ theme === 'dark' ? 'light_mode' : 'dark_mode' }}</span>
             </button>
-        <span class="welcome__version">v1.62</span>
+        <span class="welcome__version">v1.63</span>
           </span>
         </div>
 

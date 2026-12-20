@@ -659,7 +659,7 @@ code, pre { font-family: var(--mono); }
 .docbar__right { display: flex; align-items: center; gap: 2px; flex-shrink: 0; }
 .docbar__right .icon-btn { width: 26px; height: 26px; }
 .docbar__right .icon-btn .material-symbols-outlined { font-size: 18px; }
-.view-switch { height: 26px; padding: 0 8px; font-size: 11px; }
+.view-switch { height: 26px; padding: 0 8px; font-size: 11px; flex-shrink: 0; white-space: nowrap; }
 
 /* Long paths and long file names truncate instead of pushing buttons out. */
 .crumbs { flex: 0 1 auto; min-width: 0; }
@@ -683,6 +683,21 @@ code, pre { font-family: var(--mono); }
 .appbar__main .appbar__open { height: 28px; padding: 0 10px; font-size: 11.5px; }
 .appbar__main .icon-btn { width: 26px; height: 26px; }
 .appbar__main .icon-btn .material-symbols-outlined { font-size: 18px; }
+/* Toolbar buttons never shrink or wrap: the path (crumbs) gives up space first,
+   so labels like 「切换视图」 stay whole instead of being pushed out of the window. */
+.appbar__main > * { flex-shrink: 0; }
+.appbar__main > .crumbs,
+.appbar__main > .docmeta,
+.appbar__main > .appbar__spacer { flex-shrink: 1; min-width: 0; }
+.appbar__main > .docmeta { overflow: hidden; white-space: nowrap; }
+.appbar__main .btn { white-space: nowrap; }
+@media (max-width: 900px) {
+  .appbar__main > .docmeta { display: none; }
+}
+@media (max-width: 700px) {
+  .appbar__main > .viewer-tag { display: none; }
+  .view-switch__text { display: none; }
+}
 
 .crumbs { display: flex; align-items: center; gap: 2px; min-width: 0; overflow: hidden; height: 18px; }
 .crumb { font-size: 11.5px; color: var(--faint); padding: 2px 4px; border-radius: 4px; white-space: nowrap; display: inline-flex; align-items: center; gap: 4px; }

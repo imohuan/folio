@@ -1,0 +1,27 @@
+/* Folio — 软件端（被文件桌面宿主 iframe 嵌入，html.is-embedded）专用样式。
+ *
+ * 独立网页（github.io / 本地服务器直接打开）不加载这些规则：保留 logo、没有顶部状态条。
+ * 软件端里顶栏就是窗口状态栏：
+ *   · 不显示品牌 logo（左侧只留文件夹下拉）；顶栏空白处可以拖动窗口、双击最大化 / 还原；
+ *   · 索引状态从侧栏底部挪到顶栏右侧（原来侧栏底部的 .index-state 隐藏）；
+ *   · 最右侧是 <folio-window-controls> 的三个窗口控件（最小化 / 最大化·还原 / 关闭）；
+ *   · 文件大小 / 修改时间在软件端窄顶栏里让位给按钮（详情在右侧目录面板里）。
+ */
+html.is-embedded .brand { display: none; }
+html.is-embedded .appbar { user-select: none; cursor: default; }
+html.is-embedded .appbar--side .appbar__col { padding: 0 8px 0 10px; }
+html.is-embedded .appbar__col .appbar__folder { max-width: 100%; }
+html.is-embedded .appbar__main > .docmeta { display: none; }
+html.is-embedded .appbar__main > .viewer-tag { flex-shrink: 0; }
+
+/* 顶栏里的索引状态芯片（侧栏底部 .index-state 的替身） */
+.appbar__index--status { white-space: nowrap; flex-shrink: 0; margin-right: 2px; }
+.appbar__index--status .appbar__index-dot { animation: none; background: var(--line-strong); }
+.appbar__index--status .appbar__index-dot.is-running { background: var(--ok); animation: index-pulse 1.6s ease-in-out infinite; }
+
+/* 窗口控件：贴着窗口右上角（抵消 .appbar__main 的右内边距），三键撑满顶栏高度 */
+folio-window-controls { display: flex; align-self: stretch; flex: 0 0 auto; margin-left: 2px; margin-right: -6px; }
+
+/* 文件夹下拉菜单：窄窗口下也不被裁掉，长名字截断 */
+html.is-embedded .appbar__col .appbar__folder { min-width: 0; }
+html.is-embedded .popmenu--wide { max-width: calc(100vw - 20px); }

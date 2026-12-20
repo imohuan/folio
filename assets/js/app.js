@@ -5,6 +5,8 @@ import {
 import { registerBuiltins } from './viewers/index.js';
 import { applyEditorOptions } from './viewers/code.js';
 import { FileNode } from './components/file-node.js';
+import { defineWindowControls } from './components/window-controls.js';
+import './fs.js';
 import { FolderMenu } from './components/folder-menu.js';
 import { SettingsPanel } from './components/settings-panel.js';
 import { FolioSelect } from './components/folio-select.js';
@@ -38,6 +40,8 @@ const FolioSettingsApi = {
 };
 window.FolioSettings = FolioSettingsApi;
 registerBuiltins();
+/* 软件端（被宿主 iframe 嵌入）顶栏右上角的三个窗口控件：<folio-window-controls> */
+defineWindowControls();
 
 const app = Vue.createApp({
   components: { FileNode, FolderMenu, SettingsPanel, FolioDialog, SpaceMap },
@@ -65,6 +69,8 @@ const app = Vue.createApp({
       showHidden: false,
       skipHeavy: true,
       theme: 'light',
+      /* 被宿主 iframe 嵌入 = 软件端界面（无 logo、顶部状态条 + 窗口控件） */
+      embedded: document.documentElement.classList.contains('is-embedded'),
     sidebarWidth: 312,
       resizing: false,
       sidebarOpen: true,
@@ -316,7 +322,22 @@ const app = Vue.createApp({
     onMaterialIconsChanged() { this.materialIconsReady = (this.materialIconsReady || 0) + 1; },
     fileKindFromName(file) { return kindForName(file.name); },
     normalize(path) { return normalizePath(path); },
-    compareNodes
+    compareNodes,
+    /* 软件端顶栏就是窗口状态栏：空白处按住拖动窗口（FDFrame.startDrag），交互元素除外。 */
+    startWindowDrag(event) {
+      const F = window.FDFrame;
+      if (!F || !F.isFramed || (event.button != null && event.button !== 0)) return;
+      const t = event.target;
+      if (t && t.closest && t.closest('button, a, input, textarea, select, label, [role="button"], [contenteditable="true"], .menu-anchor, folio-window-controls')) return;
+      F.startDrag(event);
+    },
+    toggleWindowMax(event) {
+      const F = window.FDFrame;
+      if (!F || !F.isFramed) return;
+      const t = event && event.target;
+      if (t && t.closest && t.closest('button, a, input, textarea, select, label, [role="button"], .menu-anchor, folio-window-controls')) return;
+      F.toggleMax();
+    }
   }
 });
 

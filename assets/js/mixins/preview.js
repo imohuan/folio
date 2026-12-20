@@ -1,4 +1,4 @@
-import { viewers, normalizePath, dirnameOf, joinPath, copyText, isBinaryName } from '../core.js';
+import { Folio, viewers, normalizePath, dirnameOf, joinPath, copyText, isBinaryName } from '../core.js';
 
 /* Document opening, viewer mounting, viewer context and preview toolbar actions. */
 export const previewMixin = {
@@ -26,6 +26,9 @@ export const previewMixin = {
       if (indexedHandle) { file.handle = indexedHandle; return indexedHandle; }
       const treeNode = this.findTreeNode(file.path);
       if (treeNode && treeNode.handle) { file.handle = treeNode.handle; return file.handle; }
+      /* provider 句柄：搜索命中但所属目录还没展开时，直接按路径造一个句柄。 */
+      const byPath = Folio.fs.handleAt(this.dirHandle, file.path, file);
+      if (byPath) { file.handle = byPath; return byPath; }
       return null;
     },
 
@@ -460,6 +463,7 @@ export const previewMixin = {
     },
     goHome() {
       this.cancelTreeMove();
+      this.stopFsWatch();
       this.destroyViewer();
       this.root = null;
       this.dirHandle = null;
@@ -486,6 +490,7 @@ export const previewMixin = {
       if (!folder) {
         if (this.root) {
           this.cancelTreeMove();
+          this.stopFsWatch();
           this.destroyViewer();
           this.root = null;
           this.dirHandle = null;

@@ -613,3 +613,33 @@ ctx.scrollTo('chapter-1');
 - [`plugins/mermaid-viewer.js`](../plugins/mermaid-viewer.js)：懒加载 UMD 库 + 缩放容器 + 主题重绘
 - [`plugins/db-viewer.js`](../plugins/db-viewer.js)：重型 WASM 解析 + 多表切换 + SQL 执行
 - [`assets/js/viewers/zoom-stage.js`](../assets/js/viewers/zoom-stage.js)：缩放容器的完整实现
+
+## 文件系统 provider（`Folio.fs`）
+
+`Folio.viewers.register()` 决定「文件怎么显示」，`Folio.fs.register()` 决定「文件从哪来」。
+默认不注册任何 provider：folio 直接用浏览器 File System Access API 的原生目录句柄。
+桌面软件 / 浏览器扩展可以把自管后端（Python 桥、远程存储、内存数据…）注册成 provider，
+目录树、搜索索引、预览、编辑保存、新建/重命名/删除/复制/移动全部直接在它上面工作。
+
+```js
+window.FolioFsProviders = window.FolioFsProviders || [];   // 经典脚本可在 folio 加载前排队
+window.FolioFsProviders.push({
+  id: 'my-backend', name: '我的后端', default: true, pollMs: 1500,
+  async roots() { return [{ name: '我的目录' }]; },        // 可选：历史文件夹列表
+  async pick() { return { name: '我的目录' }; },            // 可选：选择文件夹
+  async list(root, path) { return [{ kind: 'file', name, path, size, mtime, type }]; },
+  async stat(root, path) { return { exists: true, kind: 'file', size, mtime, type, token }; },
+  async read(root, path) { return new File([...], name); },
+  async write(root, path, data, { mtime, create }) { return { size, mtime, token }; },
+  async mkdir(root, path) {}, async remove(root, path) {},
+  async rename(root, path, newName) { return newPath; },
+  async move(root, path, destDir) { return newPath; },
+  async index(root) { return { items: [], cursor: 0 }; },                       // 可选：全量索引
+  async changes(root, cursor) { return { cursor, changes: [] }; }                // 可选：变化监听
+});
+```
+
+- `root` 是 `roots()` / `pick()` 返回的值（不透明，原样传回）；`path` 是相对根的正斜杠路径，根是 `''`。
+- `mtime` 用毫秒时间戳；`token` 是 provider 自己的版本记号，`write` 时通过 `{ mtime }` 原样带回，可用来拒绝覆盖别处已做的修改（`create: true` 表示新建空文件、不覆盖已有内容）。
+- `index(root)` 返回的 `items` 里 `kind: 'directory'` 的条目用来统计目录数；`changes` 的 `event` 是 `add` / `change` / `remove`。
+- 非原生 provider 的句柄由 `fs.js` 统一包装（`Folio.fs.rootHandle(provider, root)`、`Folio.fs.handleAt(rootHandle, path, meta, kind)`）；注册后 `Folio.fs.active()` 即是当前 provider，`Folio.fs.use(id)` 可切换。

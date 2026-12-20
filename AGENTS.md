@@ -7,7 +7,7 @@ Folio 是一个纯静态的「文件夹文档浏览器」：用户在浏览器�
 - 线上地址：https://imohuan.github.io/folio/
 - 示例文件夹：https://imohuan.github.io/folio/?folder=demo
 - 仓库：https://github.com/imohuan/folio（public，主分支 `main`）
-- 当前版本：`1.27`（`sw.js` 的 `VERSION = 'folio-v1.27.0'`，欢迎页 `v1.27`）
+- 当前版本：`1.63`（`sw.js` 的 `VERSION = 'folio-v1.63.0'`，欢迎页 `v1.63`）
 
 ## 技术栈与硬约束
 
@@ -28,14 +28,17 @@ assets/
   pages.css             欢迎页与概览页样式
   settings.css          设置面板、自绘下拉/滑块样式
   dialog.css            自定义确认框样式
+  embedded.css          软件端（被文件桌面宿主 iframe 嵌入，html.is-embedded）专用样式
   mermaid.css           Mermaid 插件样式
   js/
     app.js              入口：注册全局对象、装配 mixins、挂载 Vue
     core.js             常量、路径工具、viewer 注册表、IndexedDB 读写、全局 Folio API
+    fs.js               文件系统 provider 注册表（Folio.fs）：外部后端接入点 + 统一句柄外观
     settings.js         配置分组注册表 + localStorage 读写
     pwa.js              Service Worker 注册
     mixins/             按职责拆分的功能模块（见下）
-    components/         Vue 组件（树节点、下拉、滑块、设置面板、对话框等）
+    components/         Vue 组件（树节点、下拉、滑块、设置面板、对话框等）；window-controls.js 是
+                        <folio-window-controls> 自定义元素（软件端顶栏右侧三个窗口控件）
     viewers/            内置查看器（markdown / code / text / image / svg / media / pdf）
   viewers.css           查看器相关样式（图片、SVG、HTML、表格、数据库）
 
@@ -90,9 +93,24 @@ Folio.viewers.register({
 - 「查看源码」类入口统一走 `ctx.openAsText()`，它固定切到 Monaco（`code` 查看器）；只有二进制文件才退回纯文本。
 - 插件上下文 `ctx` 提供 `text() / blob() / url() / asset() / linkPath() / open() / download() / notify() / action() / setOutline() / editable / onEdit() / isDirty() / save() / setSetting()` 等，完整表在 `docs/plugin-development.md`。
 
+**文件系统 provider（`Folio.fs`，`assets/js/fs.js`）**
+
+- 默认（网页端）直接用浏览器 File System Access API 的原生目录句柄，不经过任何 provider。
+- 外部后端（例如文件桌面的 Python 桥）可以注册 provider：`Folio.fs.register({ id, name, default?, pollMs?, roots?, pick?, list(root,path), stat, read, write(root,path,data,{mtime,create}), mkdir, remove, rename, move, index?, changes? })`。
+- 页面脚本加载前就想注册的经典脚本：`window.FolioFsProviders = window.FolioFsProviders || []; window.FolioFsProviders.push(provider)`，`fs.js` 启动时自动注册。
+- 非原生 provider 的根 / 子项由 `fs.js` 包成与 `FileSystemHandle` 同形的句柄（`values()/getFileHandle()/getDirectoryHandle()/removeEntry()/move()/getFile()/createWritable()/queryPermission()`），其余 mixins 照旧用句柄，不需要知道背后是谁。`values()` 的 `__meta` 带大小/修改时间/类型，读树时不再逐文件 `getFile()`。
+- `index(root)` 可选：一次调用返回 `{ items, cursor }`，`buildSearchIndex` 直接采用（不再逐目录 walk）。`changes(root, cursor)` 可选：`folders.js` 每 `pollMs` 轮询一次，未展开的目录只更新 `indexEntries`，已加载（展开过）的目录只改 `node.children` 里对应的那一项。
+- `roots()` 可选：历史文件夹下拉直接用 provider 的根，不依赖 IndexedDB 里存的句柄；带 `__fsProvider` 的根句柄不写 IndexedDB。
+- 搜索命中但目录没展开时，`findIndexedFile` / `resolveFileHandle` 用 `Folio.fs.handleAt(dirHandle, path, meta)` 按路径直接造句柄。
+
+**两种界面形态（软件端 / 网页端）**
+
+- 被宿主 iframe 嵌入（`window.parent !== window`）时 `<html>` 带 `is-embedded`：隐藏 `.brand`，顶栏即窗口状态栏——空白处 `FDFrame.startDrag` 拖动、双击 `FDFrame.toggleMax()`，右上角放索引状态芯片 + `<folio-window-controls>`（`customElements.define` 的自定义元素，三个按钮调 `FDFrame.minimize()/toggleMax()/close()`，`FDFrame.onState` 切最大化/还原图标）。顶栏交互元素上不触发拖动。
+- 独立访问（网页端）不加载 `embedded.css` 的规则：保留 logo，没有窗口控件和顶部索引芯片（索引状态仍在侧栏底部）。
+
 **文件夹与路径**
 
-- 目录句柄只存在 IndexedDB（`folio` 库，`kv` 表，键 `recentFolders`），最多 8 个。
+- 网页端（原生句柄）：目录句柄只存在 IndexedDB（`folio` 库，`kv` 表，键 `recentFolders`），最多 8 个。provider 模式下根来自 provider，不写 IndexedDB。
 - 打开文件夹时**只读当前这一层**，展开子目录时才继续读；后台另起一个索引遍历用于搜索，进度显示在侧栏底部。
 - URL 用 `?folder=<文件夹名>` 记录当前文件夹，文件路径放在 `#` 后。浏览器不暴露磁盘绝对路径，所以界面只提供「复制相对地址」。
 - 文件夹是否展开只看用户点击，**不要**再从「当前选中文件在路径上」推导展开状态，否则父目录会无法折叠。
@@ -112,7 +130,8 @@ Folio.viewers.register({
 **样式与交互**
 
 - 主体色板是「纸张 + 墨色」，所有颜色用 CSS 变量，深色主题靠 `[data-theme="dark"]`。
-- 顶部只有两行：标题行 → 标签栏 → 内容。右侧目录开关固定在顶栏最右端。
+- 顶部只有两行：标题行 → 标签栏 → 内容。右侧目录开关固定在顶栏最右端（软件端它后面还有索引状态和窗口控件）。
+- 顶栏按钮一律 `flex-shrink: 0`，让路径（crumbs）先让出空间；窄窗口下依次隐藏 docmeta、viewer-tag、「切换视图」文字，避免右侧按钮被挤出窗口。
 - 图标按钮 hover 只变色不加背景；下拉菜单统一用 `.popmenu` 那套自绘样式，不用原生 `<select>`。
 - 统一缩放容器 `zoom-stage`（图片 / SVG / Mermaid 共用，滚轮缩放 + 拖拽平移）。
 - 统一底部信息条组件 `info-chip`。

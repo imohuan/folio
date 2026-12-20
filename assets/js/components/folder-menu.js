@@ -19,13 +19,13 @@ export const FolderMenu = {
       <div class="folder-menu__label">{{ label }}</div>
       <div v-for="entry in entries" :key="entry.name" class="folder-menu__row"
         :class="{ 'is-current': isCurrent(entry), 'is-hovered': hovered === entry.name }"
-        @mouseenter="hovered = entry.name" @mouseleave="hovered = ''">
-        <button class="folder-menu__open" type="button" @click="$emit('pick', entry)" :title="entry.name">
+        @mouseenter="hovered = entry.name" @mouseleave="hovered = ''" @click="$emit('pick', entry)">
+        <button class="folder-menu__open" type="button" @click.stop="$emit('pick', entry)" :title="entry.name">
           <span class="material-symbols-outlined folder-menu__icon">folder</span>
           <span class="folder-menu__name">{{ entry.name }}</span>
           <span v-if="needsAuth(entry)" class="folder-menu__state">需授权</span>
         </button>
-        <button class="folder-menu__remove" type="button" @click.stop="$emit('remove', entry)"
+        <button v-if="!entry.provider" class="folder-menu__remove" type="button" @click.stop="$emit('remove', entry)"
           :class="{ 'is-visible': hovered === entry.name }" title="从历史记录移除" aria-label="从历史记录移除">
           <span class="material-symbols-outlined">close</span>
         </button>
