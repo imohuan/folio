@@ -40,9 +40,9 @@ export function loadMonaco() {
     monacoPromise = loadAmdLoader().then(() => new Promise((resolve, reject) => {
       window.require.config({
         paths: { vs: BASE + 'vs' },
-        // Language contribution bundles are only needed for editing features; skip them
-        // so the read-only viewer does not fetch missing worker resources.
-        'vs/nls': { availableLanguages: {} }
+        // Interface language (right-click menu, command palette, find widget...).
+        // The AMD build loads vs/editor/editor.main.nls.zh-cn from the same CDN path.
+        'vs/nls': { availableLanguages: { '*': 'zh-cn' } }
       });
       window.require(['vs/editor/editor.main'], () => {
         if (!window.monaco) { reject(new Error('Monaco 初始化失败')); return; }
