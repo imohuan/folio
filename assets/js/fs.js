@@ -76,13 +76,20 @@ class ProviderFileHandle {
   }
 
   async getFile() {
-    const out = await this.__fsProvider.read(this.__fsRoot, this.__fsPath);
-    let file;
-    if (typeof out === 'string') file = new File([out], this.name, { type: '' });
-    else if (out instanceof Blob) {
-      file = (out instanceof File && out.name === this.name) ? out : new File([out], this.name, { type: out.type || '' });
-    } else file = new File([out == null ? '' : out], this.name, { type: '' });
     const meta = this._meta();
+    const out = await this.__fsProvider.read(this.__fsRoot, this.__fsPath);
+    /* 新造的 File 带上 meta 里的修改时间，否则 lastModified 会变成「现在」，
+       打开文件后条目上的修改时间跟着跳。 */
+    const opts = (type) => {
+      const o = { type: type || meta.type || '' };
+      if (meta.lastModified) o.lastModified = meta.lastModified;
+      return o;
+    };
+    let file;
+    if (typeof out === 'string') file = new File([out], this.name, opts(''));
+    else if (out instanceof Blob) {
+      file = (out instanceof File && out.name === this.name) ? out : new File([out], this.name, opts(out.type));
+    } else file = new File([out == null ? '' : out], this.name, opts(''));
     if (!meta.lastModified && file.lastModified) meta.lastModified = file.lastModified;
     if (!meta.size && file.size) meta.size = file.size;
     if (!meta.type && file.type) meta.type = file.type;
